@@ -3840,4 +3840,129 @@ rm(ord_lon_for, ord_lat_for, ord_alt_for)
 save(lon_lat_alt_grass, lon_lat_alt_for, file = 'tmp_obj/Lon_lat_alt_ecoregions.RData')
 
 
+#-------------------------------------------------additional checks on matched samples
+
+
+#check location uncertainty associated with plot observations
+
+#--grassland
+
+exists('Grass_loc_unc') #F
+
+Grass_loc_unc <- do.call(rbind, lapply(names(Matched_datasets_grass), function(eco_nm) {
+  
+  #extract PlotID col for each Period
+  all_plot_id <- unlist(lapply(Matched_datasets_grass[[eco_nm]], function(dtf) dtf[['PlotID']]))
+  
+  #extract corresponding location uncertainty values
+  all_loc_unc <- Grass_meta[Grass_meta$PlotID %in% all_plot_id, 'Location_uncertainty_m', drop = F]
+  
+  #attach eco_nm
+  all_loc_unc$ECO_NM <- eco_nm
+  
+  return(all_loc_unc)
+  
+  }))
+
+
+with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, min, na.rm = T))
+with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, max, na.rm = T))
+with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, median, na.rm = T))
+
+#add column with location uncertainty in km
+Grass_loc_unc$Location_uncertainty_km <- Grass_loc_unc$Location_uncertainty_m/1000
+
+#transform ECO_NM column into a factor
+Grass_loc_unc$ECO_NM <- factor(Grass_loc_unc$ECO_NM, levels = sort(unique(Grass_loc_unc$ECO_NM)))
+
+#create column that groups location uncertainty values into classes (bins)
+
+#check range of location uncertainty in km
+range(Grass_loc_unc$Location_uncertainty_km, na.rm = T) #0 600
+
+#create vector of loc unc bins
+loc_unc_bins <- c(0, 1, 10, 100)
+
+#create vector of bins' names
+loc_unc_bins_nm <- c('0-1', '1-10', '10-100', '>100')
+
+#add interval column
+Grass_loc_unc$Loc_unc_bins <- findInterval(x = Grass_loc_unc$Location_uncertainty_km, vec = loc_unc_bins)
+
+#check NA position
+identical(which(is.na(Grass_loc_unc$Location_uncertainty_km)),
+          which(is.na(Grass_loc_unc$Loc_unc_bins))) #TRUE
+
+#loc_unc_bins_nm[c(1, 2, 3, 4, NA, 4, 3, 2, 1)]
+
+#NA will return NA
+Grass_loc_unc$Loc_unc_bins_nm <- loc_unc_bins_nm[Grass_loc_unc$Loc_unc_bins]
+
+#check NA position
+identical(which(is.na(Grass_loc_unc$Loc_unc_bins)),
+          which(is.na(Grass_loc_unc$Loc_unc_bins_nm))) #T
+
+#coerce Loc_unc_bins_nm into a factor
+Grass_loc_unc$Loc_unc_bins_f <- factor(Grass_loc_unc$Loc_unc_bins_nm, levels = rev(c("0-1", "1-10", "10-100", ">100", NA)), exclude = NULL)
+
+Grass_loc_unc_plot <- ggplot(Grass_loc_unc, aes(x = ECO_NM, fill = Loc_unc_bins_f)) +
+  geom_bar(position = 'fill') +
+  scale_fill_manual(name = 'Kilometers', values = c("0-1" = '#24693D', "1-10" = '#7ABC6D',
+                                                    "10-100" = '#F19B82', ">100" = '#A3123A')) +
+  ylab('Proportion of observations within loc. unc. bins') + xlab(NULL) +
+  ggtitle('Grassland') +
+  theme_pubr() +
+  theme(legend.position = 'right', axis.text.x.bottom = element_text(angle = 45, hjust = 1, vjust = 1))
+
+
+#--forest
+
+exists('For_loc_unc') #F
+
+
+For_loc_unc <- do.call(rbind, lapply(names(Matched_datasets_forest), function(eco_nm) {
+  
+  #extract PlotID for both Periods
+  all_plot_id <- unlist(lapply(Matched_datasets_forest[[eco_nm]], function(dtf) dtf[['PlotID']]))
+  
+  #extract loc unc values
+  all_loc_unc <- Forest_meta[Forest_meta$PlotID %in% all_plot_id, 'Location_uncertainty_m', drop = F]
+  
+  #add ECO_NM col
+  all_loc_unc$ECO_NM <- eco_nm
+  
+  return(all_loc_unc)
+  
+  }))
+
+
+with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, min, na.rm = T))
+with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, max, na.rm = T))
+with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, median, na.rm = T))
+
+#from m to km
+For_loc_unc$Location_uncertainty_km <- For_loc_unc$Location_uncertainty_m/1000
+
+#ECO_NM -> factor
+For_loc_unc$ECO_NM <- factor(For_loc_unc$ECO_NM, levels = sort(unique(For_loc_unc$ECO_NM)))
+
+#create column that groups location uncertainty values into classes (bins)
+
+#add interval column
+For_loc_unc$Loc_unc_bins <- findInterval(x = For_loc_unc$Location_uncertainty_km, vec = loc_unc_bins)
+
+For_loc_unc$Loc_unc_bins_nm <- loc_unc_bins_nm[For_loc_unc$Loc_unc_bins] 
+
+For_loc_unc$Loc_unc_bins_f <- factor(For_loc_unc$Loc_unc_bins_nm, levels = rev(c("0-1", "1-10", "10-100", ">100", NA)), exclude = NULL)
+
+For_loc_unc_plot <- ggplot(For_loc_unc, aes(x = ECO_NM, fill = Loc_unc_bins_f)) +
+  geom_bar(position = 'fill') +
+  scale_fill_manual(name = 'Kilometers', values = c("0-1" = '#24693D', "1-10" = '#7ABC6D',
+                                                    "10-100" = '#F19B82', ">100" = '#A3123A')) +
+  ylab('Proportion of observations within loc. unc. bins') + xlab(NULL) +
+  ggtitle('Forest') +
+  theme_pubr() +
+  theme(legend.position = 'right', axis.text.x.bottom = element_text(angle = 45, hjust = 1, vjust = 1))
+
+ggarrange(Grass_loc_unc_plot, For_loc_unc_plot, nrow = 2)
 
