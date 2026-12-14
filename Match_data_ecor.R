@@ -3843,7 +3843,7 @@ save(lon_lat_alt_grass, lon_lat_alt_for, file = 'tmp_obj/Lon_lat_alt_ecoregions.
 #-------------------------------------------------additional checks on matched samples
 
 
-#check location uncertainty associated with plot observations
+# ---- check location uncertainty associated with plot observations
 
 #--grassland
 
@@ -3868,6 +3868,7 @@ Grass_loc_unc <- do.call(rbind, lapply(names(Matched_datasets_grass), function(e
 with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, min, na.rm = T))
 with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, max, na.rm = T))
 with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, median, na.rm = T))
+with(Grass_loc_unc, tapply(Location_uncertainty_m, ECO_NM, quantile, probs = .70, na.rm = T))
 
 #add column with location uncertainty in km
 Grass_loc_unc$Location_uncertainty_km <- Grass_loc_unc$Location_uncertainty_m/1000
@@ -3939,6 +3940,7 @@ For_loc_unc <- do.call(rbind, lapply(names(Matched_datasets_forest), function(ec
 with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, min, na.rm = T))
 with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, max, na.rm = T))
 with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, median, na.rm = T))
+with(For_loc_unc, tapply(Location_uncertainty_m, INDEX = ECO_NM, quantile, probs = .70, na.rm = T))
 
 #from m to km
 For_loc_unc$Location_uncertainty_km <- For_loc_unc$Location_uncertainty_m/1000
@@ -3965,4 +3967,29 @@ For_loc_unc_plot <- ggplot(For_loc_unc, aes(x = ECO_NM, fill = Loc_unc_bins_f)) 
   theme(legend.position = 'right', axis.text.x.bottom = element_text(angle = 45, hjust = 1, vjust = 1))
 
 ggarrange(Grass_loc_unc_plot, For_loc_unc_plot, nrow = 2)
+
+
+# ---- check number of plots in matched samples that were surveyed before 1990
+
+#total number of plots in grasslands
+sum(sapply(Matched_datasets_grass, function(i) sum(sapply(i, nrow)))) #131,815
+
+#plots sampled before 1990
+sum(sapply(Matched_datasets_grass, function(i) sum(sapply(i, function(dtf) sum(as.integer(dtf[['Sampl_year']]) < 1990))))) #20,599
+round((20599/131815)*100, digits = 1) #15.6%
+
+#plots sampled before 1985
+sum(sapply(Matched_datasets_grass, function(i) sum(sapply(i, function(dtf) sum(as.integer(dtf[['Sampl_year']]) < 1985))))) #8,737
+round((8737/131815)*100, digits = 1) #6.6%
+
+#total number of plots in forests
+sum(sapply(Matched_datasets_forest, function(i) sum(sapply(i, nrow)))) #85,657
+
+#plots sampled before 1990
+sum(sapply(Matched_datasets_forest, function(i) sum(sapply(i, function(dtf) sum(as.integer(dtf[['Sampl_year']]) < 1990))))) #13,305
+round((13305/85657)*100, digits = 1) #15.5%
+
+#plots sampled before 1985
+sum(sapply(Matched_datasets_forest, function(i) sum(sapply(i, function(dtf) sum(as.integer(dtf[['Sampl_year']]) < 1985))))) #5,807
+round((5807/85657)*100, digits = 1) #6.8%
 
