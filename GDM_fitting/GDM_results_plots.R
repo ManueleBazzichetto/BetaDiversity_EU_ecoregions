@@ -153,6 +153,80 @@ cl_hum_grass_lat_plot <- ggplot(cl_hum_part_grass, aes(x = DEVIANCE_scaled_Prd1,
   theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
         strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
 
+# -- alternative visualizations of temporal changes in deviance against gradients
+
+ggplot(cl_hum_part_grass, aes(x = Elevation, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+ggplot(cl_hum_part_grass, aes(x = X_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+ggplot(cl_hum_part_grass, aes(x = Y_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+# -- tests of association between changes in deviance explained and gradients (correlations)
+
+# -- Climate
+
+#Deviance scaled
+
+#Elevation
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
+
+#Deviance
+
+#Elevation
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
+#Longitude # *
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
+
+
+# -- Human pressure
+
+#Deviance scaled
+
+#Elevation
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
+
+#Deviance
+
+#Elevation
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
 
 # ------ warping functions
 
@@ -340,6 +414,79 @@ cl_hum_for_lat_plot <- ggplot(cl_hum_part_for, aes(x = DEVIANCE_scaled_Prd1, y =
   theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
         strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
 
+# -- alternative visualizations of temporal changes in deviance against gradients
+
+ggplot(cl_hum_part_for, aes(x = Elevation, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+ggplot(cl_hum_part_for, aes(x = X_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+ggplot(cl_hum_part_for, aes(x = Y_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
+  geom_point() +
+  geom_smooth(method = 'lm', se = F) +
+  facet_wrap(~ VARIABLE_SET) +
+  theme_pubr()
+
+# -- tests of association between changes in deviance explained and gradients (correlations)
+
+# -- Climate
+
+#Deviance scaled
+
+#Elevation
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
+
+#Deviance
+
+#Elevation
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
+
+#Human pressure
+
+#Deviance scaled
+
+#Elevation
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
+
+#Deviance
+
+#Elevation
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
+#Longitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
+#Latitude
+with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
+     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
 
 # ------ warping functions
 
