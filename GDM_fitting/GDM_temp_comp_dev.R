@@ -12,6 +12,7 @@ library(glmmTMB)
 
 #check model diagnostics and compute R2
 library(performance)
+library(DHARMa)
 
 
 # ------------------------------ test temporal differences in overall deviance
@@ -72,6 +73,17 @@ performance::r2(tcomp_dev_mod2) #same as Nakagawa
 #performance::r2_nakagawa(tcomp_dev_mod2)
 check_convergence(tcomp_dev_mod2) #T
 check_model(tcomp_dev_mod2)
+
+sim_res_tcomp_dev <- simulateResiduals(tcomp_dev_mod2, plot = F)
+
+plot(sim_res_tcomp_dev)
+testDispersion(sim_res_tcomp_dev)
+testQuantiles(sim_res_tcomp_dev)
+testOutliers(sim_res_tcomp_dev)
+testUniformity(sim_res_tcomp_dev)
+
+#does not work
+#sim_res_tcomp_dev_rf <- simulateResiduals(tcomp_dev_mod2, plot = F, refit = T)
 
 # -- check model predictions - compare unconditioned fixed-effects mean vs. means incorporating random effect
 #predict(tcomp_dev_mod2, re.form = NA, type = 'link') computes estimated means conditional on fixed-effects only - w/o raneff - on the link scale)
@@ -156,6 +168,14 @@ performance::r2(tcomp_dev_climate_mod2) #same as Nakagawa
 check_convergence(tcomp_dev_climate_mod2) #T
 check_model(tcomp_dev_climate_mod2)
 
+sim_res_tcomp_clm1 <- simulateResiduals(fittedModel = tcomp_dev_climate_mod2, plot = F)
+
+plot(sim_res_tcomp_clm1)
+testDispersion(sim_res_tcomp_clm1)
+testQuantiles(sim_res_tcomp_clm1)
+testOutliers(sim_res_tcomp_clm1)
+testUniformity(sim_res_tcomp_clm1)
+
 #it looks like the mean explained deviance by climate in forests is larger than that in grassland, regardless of the period
 with(temp_comp_dev_climate_dt, tapply(DEVIANCE_scaled, INDEX = list(Habitat), mean))
 
@@ -180,6 +200,13 @@ performance::r2(tcomp_dev_climate_mod4) #same as Nakagawa
 check_convergence(tcomp_dev_climate_mod4) #T
 check_model(tcomp_dev_climate_mod4)
 
+sim_res_tcomp_clm2 <- simulateResiduals(fittedModel = tcomp_dev_climate_mod4, plot = F)
+
+plot(sim_res_tcomp_clm2)
+testDispersion(sim_res_tcomp_clm2)
+testQuantiles(sim_res_tcomp_clm2)
+testOutliers(sim_res_tcomp_clm2)
+testUniformity(sim_res_tcomp_clm2)
 
 # ------------------------------ test temporal differences in deviance attributed to human pressure
 
@@ -262,6 +289,14 @@ performance::r2(tcomp_dev_hmi_mod3) #Ferrari's R2
 check_convergence(tcomp_dev_hmi_mod3) #T
 check_model(tcomp_dev_hmi_mod3)
 
+sim_res_tcomp_hmi1 <- simulateResiduals(tcomp_dev_hmi_mod3, plot = F)
+
+plot(sim_res_tcomp_hmi1)
+testDispersion(sim_res_tcomp_hmi1)
+testQuantiles(sim_res_tcomp_hmi1)
+testOutliers(sim_res_tcomp_hmi1)
+testUniformity(sim_res_tcomp_hmi1)
+
 # -- run the same models using DEVIANCE in place of DEVIANCE_scaled
 
 #test interaction
@@ -283,10 +318,12 @@ performance::r2(tcomp_dev_hmi_mod5) #
 check_convergence(tcomp_dev_hmi_mod5) #T
 check_model(tcomp_dev_hmi_mod5)
 
+sim_res_tcomp_hmi2 <- simulateResiduals(tcomp_dev_hmi_mod5, plot = F)
 
-# ------------------------------ check with DHARMA
-
-
-
+plot(sim_res_tcomp_hmi2)
+testDispersion(sim_res_tcomp_hmi2)
+testQuantiles(sim_res_tcomp_hmi2)
+testOutliers(sim_res_tcomp_hmi2)
+testUniformity(sim_res_tcomp_hmi2)
 
 
