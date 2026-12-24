@@ -503,6 +503,150 @@ diss_size_grass <- do.call(rbind, lapply(Matched_datasets_grass, function(eco) {
 
 quantile(as.vector(diss_size_grass), probs = c(.25, .5, .75))
 
+#---------- check predictors' distribution and compute knots positions
+
+#predictors with highly skewed distributions may reduce GDM fit (see Appendix 1 Mokany et al. 2022)
+#evaluate predictors' skeweness and consider transformations to 'normalise' the distribution
+#however, applying ecoregion-specific transformations would be complicated. Therefore, only consider
+#transformation when a predictor consistently shows a skewed distribution across all ecoregions
+
+#visualize predictors' distribution
+exists('pred_dist_plots_gr') #F
+
+pred_dist_plots_gr <- lapply(names(Matched_datasets_grass), function(eco_nm) {
+  
+  #rbind period-specific datasets
+  dtf_eco <- do.call(rbind, lapply(names(Matched_datasets_grass[[eco_nm]]), function(prd) {
+    
+    #extract period-specific dataset
+    dtf <- Matched_datasets_grass[[c(eco_nm, prd)]]
+    #drop cols that won't be used
+    dtf <- dtf[setdiff(colnames(dtf), c('PlotID', 'X_laea', 'Y_laea', 'PlotID_cov'))]
+    #add Period column
+    dtf$Period <- prd
+    #return the dtf
+    return(dtf)
+    
+  }))
+  
+  #loop across colnames and create plot of the histogram
+  pred_plots <- lapply(colnames(dtf_eco)[-length(colnames(dtf_eco))], function(cl_nm) {
+    
+    res <- ggplot(dtf_eco, aes(x = .data[[cl_nm]], fill = Period)) +
+      geom_histogram(position = 'dodge', alpha = .8) +
+      scale_fill_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
+      ggtitle(eco_nm) +
+      theme_pubr()
+    
+    return(res)
+    
+  })
+  #assign names to list of predictor-specific plots
+  names(pred_plots) <- colnames(dtf_eco)[-length(colnames(dtf_eco))]
+  
+  return(pred_plots)
+  
+})
+
+names(pred_dist_plots_gr) <- names(Matched_datasets_grass)
+
+ggarrange(plotlist = lapply(pred_dist_plots_gr, function(i) i[['Releve_area_m2']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_gr, function(i) i[['Prcp']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_gr, function(i) i[['Tavg']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_gr, function(i) i[['Roughness']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_gr, function(i) i[['Hmi_value']]), common.legend = T, legend = 'bottom')
+
+#period-specific GDMs should be fitted using the same knots (positions along the predictor's gradient) to allow comparison among spline's shapes
+#compute min, max, and median value of each predictor across period-specific datasets (aggregated)
+#all sites will be eventually considered for the analyses in the tables formatted for the GDMs
+#in turn, all predictor values are included in the formatted tables, which means that I can compute the knots' position using the matched samples datasets
+#on the contrary, not all geographical distances among plots will be considered in the analyses, so the knots for geo dist 
+#will be computed on the tables formatted for GDMs
+
+exists('knots_pos_gr') #F
+
+knots_pos_gr <- lapply(names(Matched_datasets_grass), function(eco_nm) {
+  
+  res <- do.call(rbind, lapply(names(Matched_datasets_grass[[eco_nm]]), function(prd_nm) {
+    
+    dtf <- Matched_datasets_grass[[c(eco_nm, prd_nm)]]
+    
+    dtf <- dtf[setdiff(colnames(dtf), c('PlotID', 'X_laea', 'Y_laea', 'PlotID_cov'))]
+    
+    min_val <- sapply(dtf, min) 
+    max_val <- sapply(dtf, max)
+    med_val <- sapply(dtf, median)
+    
+    prd_val <- as.data.frame(rbind(min_val, max_val, med_val))
+    
+    prd_val$Stats <- c('Min', 'Max', 'Med')
+    prd_val$Period <- prd_nm
+    prd_val$ECO_NM <- eco_nm
+    
+    return(prd_val)
+    
+    }))
+  
+  return(res)
+  
+  })
+
+names(knots_pos_gr) <- names(Matched_datasets_grass)
+
+#compute knots position for each ecoregion
+#take the min of the minimum values between periods, the max of the max values and the mean of the median values
+exists('knots_final_gr') #F
+
+knots_final_gr <- lapply(knots_pos_gr, function(dtf_stats) {
+  
+  res <- unlist(lapply(dtf_stats[1:5], function(cl) {
+    
+    res <- c(min(cl), mean(cl[c(3, 6)]), max(cl))
+    
+    }))
+  
+  })
+
+#drop last chr from names of knots positions
+knots_final_gr <- lapply(knots_final_gr, function(i) {
+  
+  names(i) <- substr(names(i), start = 1, stop = nchar(names(i)) - 1)
+  
+  return(i)
+  
+})
+
+#check
+#knots_pos_gr$WesEu_bf
+#knots_final_gr$WesEu_bf
+
+#compute common range, that is the range (min, max) for each predictor that covers both periods
+#these values will delimit the area in which to compare the shape of the splines
+
+exists('com_rng_gr') #F
+
+com_rng_gr <- lapply(knots_pos_gr, function(dtf_stats) {
+  
+  #filter rows with min values
+  dtf_min <- dtf_stats[dtf_stats[['Stats']] == 'Min', 1:5]
+  #take the max of the min values
+  com_min <- sapply(dtf_min, max)
+  #filter rows with max values
+  dtf_max <- dtf_stats[dtf_stats[['Stats']] == 'Max', 1:5]
+  #take the min of the max values
+  com_max <- sapply(dtf_max, min)
+  #rbind min and max values
+  com_vals <- as.data.frame(rbind(com_min, com_max))
+  #add Stats col
+  com_vals$Stats <- c('Min', 'Max')
+  
+  return(com_vals)
+  
+}) 
+
+#check
+knots_pos_gr$Alps_cmf
+com_rng_gr$Alps_cmf
 
 
 #--------------------------------------------------------------forests
@@ -686,6 +830,142 @@ diss_size_for <- do.call(rbind, lapply(Matched_datasets_forest, function(eco) {
 
 quantile(as.vector(diss_size_for), probs = c(.25, .5, .75))
 
+
+#---------- check predictors' distribution and compute knots positions
+
+#--check predictors' distribution
+
+#visualize predictors' distribution
+exists('pred_dist_plots_for') #F
+
+pred_dist_plots_for <- lapply(names(Matched_datasets_forest), function(eco_nm) {
+  
+  #rbind period-specific datasets
+  dtf_eco <- do.call(rbind, lapply(names(Matched_datasets_forest[[eco_nm]]), function(prd) {
+    
+    #extract period-specific dataset
+    dtf <- Matched_datasets_forest[[c(eco_nm, prd)]]
+    #drop cols that won't be used
+    dtf <- dtf[setdiff(colnames(dtf), c('PlotID', 'X_laea', 'Y_laea', 'PlotID_cov'))]
+    #add Period column
+    dtf$Period <- prd
+    #return the dtf
+    return(dtf)
+    
+  }))
+  
+  #loop across colnames and create plot of the histogram
+  pred_plots <- lapply(colnames(dtf_eco)[-length(colnames(dtf_eco))], function(cl_nm) {
+    
+    res <- ggplot(dtf_eco, aes(x = .data[[cl_nm]], fill = Period)) +
+      geom_histogram(position = 'dodge', alpha = .8) +
+      scale_fill_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
+      ggtitle(eco_nm) +
+      theme_pubr()
+    
+    return(res)
+    
+  })
+  #assign names to list of predictor-specific plots
+  names(pred_plots) <- colnames(dtf_eco)[-length(colnames(dtf_eco))]
+  
+  return(pred_plots)
+  
+})
+
+names(pred_dist_plots_for) <- names(Matched_datasets_forest)
+
+ggarrange(plotlist = lapply(pred_dist_plots_for, function(i) i[['Releve_area_m2']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_for, function(i) i[['Prcp']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_for, function(i) i[['Tavg']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_for, function(i) i[['Roughness']]), common.legend = T, legend = 'bottom')
+ggarrange(plotlist = lapply(pred_dist_plots_for, function(i) i[['Hmi_value']]), common.legend = T, legend = 'bottom')
+
+#--compute knots' position
+
+exists('knots_pos_for') #F
+
+knots_pos_for <- lapply(names(Matched_datasets_forest), function(eco_nm) {
+  
+  res <- do.call(rbind, lapply(names(Matched_datasets_forest[[eco_nm]]), function(prd_nm) {
+    
+    dtf <- Matched_datasets_forest[[c(eco_nm, prd_nm)]]
+    
+    dtf <- dtf[setdiff(colnames(dtf), c('PlotID', 'X_laea', 'Y_laea', 'PlotID_cov'))]
+    
+    min_val <- sapply(dtf, min) 
+    max_val <- sapply(dtf, max)
+    med_val <- sapply(dtf, median)
+    
+    prd_val <- as.data.frame(rbind(min_val, max_val, med_val))
+    
+    prd_val$Stats <- c('Min', 'Max', 'Med')
+    prd_val$Period <- prd_nm
+    prd_val$ECO_NM <- eco_nm
+    
+    return(prd_val)
+    
+  }))
+  
+  return(res)
+  
+})
+
+names(knots_pos_for) <- names(Matched_datasets_forest)
+
+#compute knots position for each ecoregion
+#take the min of the minimum values between periods, the max of the max values and the mean of the median values
+exists('knots_final_for') #F
+
+knots_final_for <- lapply(knots_pos_for, function(dtf_stats) {
+  
+  res <- unlist(lapply(dtf_stats[1:5], function(cl) {
+    
+    res <- c(min(cl), mean(cl[c(3, 6)]), max(cl))
+    
+  }))
+  
+})
+
+#drop last chr from names of knots positions
+knots_final_for <- lapply(knots_final_for, function(i) {
+  
+  names(i) <- substr(names(i), start = 1, stop = nchar(names(i)) - 1)
+  
+  return(i)
+  
+})
+
+#check
+knots_pos_for$WesEu_bf
+knots_final_for$WesEu_bf
+
+#--compute common range
+
+exists('com_rng_for') #F
+
+com_rng_for <- lapply(knots_pos_for, function(dtf_stats) {
+  
+  #filter rows with min values
+  dtf_min <- dtf_stats[dtf_stats[['Stats']] == 'Min', 1:5]
+  #take the max of the min values
+  com_min <- sapply(dtf_min, max)
+  #filter rows with max values
+  dtf_max <- dtf_stats[dtf_stats[['Stats']] == 'Max', 1:5]
+  #take the min of the max values
+  com_max <- sapply(dtf_max, min)
+  #rbind min and max values
+  com_vals <- as.data.frame(rbind(com_min, com_max))
+  #add Stats col
+  com_vals$Stats <- c('Min', 'Max')
+  
+  return(com_vals)
+  
+}) 
+
+#check
+knots_pos_for$Alps_cmf
+com_rng_for$Alps_cmf
 
 ## ------------------------------------------------- 2) TABLES FORMATTED FOR DISTANCE-DECAY MODELS
 
