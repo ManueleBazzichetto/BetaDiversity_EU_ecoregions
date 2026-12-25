@@ -648,6 +648,9 @@ com_rng_gr <- lapply(knots_pos_gr, function(dtf_stats) {
 knots_pos_gr$Alps_cmf
 com_rng_gr$Alps_cmf
 
+#save knots positions and common range to disk
+save(knots_final_gr, com_rng_gr, file = 'knots_for_gdm_grassland/knots_pos_cmnrng_grass.RData')
+
 
 #--------------------------------------------------------------forests
 
@@ -966,6 +969,10 @@ com_rng_for <- lapply(knots_pos_for, function(dtf_stats) {
 #check
 knots_pos_for$Alps_cmf
 com_rng_for$Alps_cmf
+
+#save knots positions and common range to disk
+save(knots_final_for, com_rng_for, file = 'knots_for_gdm_forest/knots_pos_cmnrng_forest.RData')
+
 
 ## ------------------------------------------------- 2) TABLES FORMATTED FOR DISTANCE-DECAY MODELS
 
