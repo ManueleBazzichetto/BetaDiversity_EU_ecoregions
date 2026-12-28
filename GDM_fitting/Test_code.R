@@ -21,6 +21,43 @@ sapply(tmp_list, nrow)
 
 head(tmp_list$Period1)
 
+# ---------------- compute Euclidean distance between plot-pairs
+
+#geographical distances are computed to define knots positions for the I-splines
+
+dist_knots <- function(x) {
+  
+  stats_val <- do.call(rbind, lapply(names(x), function(prd_nm) {
+    
+    dtf <- x[[prd_nm]]
+    
+    #compute Euc distances
+    euc_dist <- sqrt( (dtf[['s1.xCoord']] - dtf[['s2.xCoord']])^2 + (dtf[['s1.yCoord']] - dtf[['s2.yCoord']])^2 )
+    
+    #compute min, median and max
+    euc_dist <- data.frame(Min = min(euc_dist), Med = median(euc_dist), Max = max(euc_dist), Period = prd_nm)
+    
+    return(euc_dist)
+    
+  }))
+  
+  return(stats_val)
+  
+  }
+
+
+dist_knots(x = tmp_list)
+
+#check
+quantile(with(tmp_list$Period1, sqrt( (s1.xCoord - s2.xCoord)^2 + (s1.yCoord - s2.yCoord)^2 )), probs = c(0, 0.5, 1))
+quantile(with(tmp_list$Period2, sqrt( (s1.xCoord - s2.xCoord)^2 + (s1.yCoord - s2.yCoord)^2 )), probs = c(0, 0.5, 1))
+
+#compute knots position
+test_dist_val <- dist_knots(x = tmp_list)
+
+test_dist_pos <- c(min(test_dist_val$Min), mean(test_dist_val$Med), max(test_dist_val$Max))
+test_com_rng <- c(max(test_dist_val$Min), min(test_dist_val$Max))
+
 # ---------------- fit gdm
 
 #period 1
@@ -68,16 +105,16 @@ test_period_devpart
 #extract an example of a gdm fitted object for testing
 
 #imported as tmp_list
-load('/MOTIVATE/GDM_EuropeanEcoregions/GDM_fitting/GDM_output_grassland/ItaScl_sdf_grass_gdm_out.RData')
+load('/MOTIVATE/GDM_EuropeanEcoregions/GDM_fitting/GDM_output_grassland/Alps_cmf_gdm_out_default.RData')
 
 #tmp_list (gdm output) has 2 period-specific elements
 length(tmp_list)
 names(tmp_list)
 
-#each element is a list with 2 elements: "GDM_out" "Dev_out"
+#each element is a list with 2 elements: "GDM_out" "Expl_dev"
 names(tmp_list$Period1)
 
-#extract fitted onj for Period1
+#extract fitted obj for Period1
 test_gdm_obj <- tmp_list$Period1$GDM_out
 
 #extract ispline using the gdm::isplineExtract function
@@ -87,6 +124,7 @@ test_ispl_obj <- gdm::isplineExtract(model = test_gdm_obj)
 length(test_ispl_obj)
 names(test_ispl_obj) #"x" "y"
 nrow(test_ispl_obj$x) #200
+nrow(test_ispl_obj$y) #200
 class(test_ispl_obj$x) #matrix
 
 #test identity numeric values after stacking
@@ -97,7 +135,7 @@ test_ispl_obj <- lapply(test_ispl_obj, function(dtf) stack(as.data.frame(dtf)))
 
 head(test_ispl_obj$x)
 
-#extract ind column
+#extract ind column -> it's a factor
 test_ispl_obj[[c(1, 2)]]
 
 #coerce test_ispl_obj to a dtf
@@ -116,10 +154,19 @@ test_ispl_obj$x.ind <- as.character(test_ispl_obj$x.ind)
 colnames(test_ispl_obj) <- c('Values_x', 'Variable_x', 'Values_y')
 
 #add ECO_NM and Period cols
-test_ispl_obj$ECO_NM <- 'ItaScl_sdf'
+test_ispl_obj$ECO_NM <- 'Alps_cmf'
 test_ispl_obj$Period <- 'Period1'
 
 head(test_ispl_obj)
+
+#test whether splines are computed for the same x values between periods when setting fixed knots
+load('/MOTIVATE/GDM_EuropeanEcoregions/GDM_fitting/GDM_output_grassland/Alps_cmf_gdm_out_fix_knots.RData')
+
+#extract isplines based on fix knots
+test_ispl_obj_fkn_prd1 <- gdm::isplineExtract(model = tmp_list$Period1$GDM_out)
+test_ispl_obj_fkn_prd2 <- gdm::isplineExtract(model = tmp_list$Period2$GDM_out)
+
+identical(test_ispl_obj_fkn_prd1$x, test_ispl_obj_fkn_prd2$x) #TRUE
 
 # --
 
@@ -179,14 +226,14 @@ reformat_ispl_obj <- function(x, eco_nm, prd_nm) {
 
 
 #compare results
-test_ispl_obj_v2 <- reformat_ispl_obj(x = test_gdm_obj, eco_nm = 'ItaScl_sdf', prd_nm = 'Period1')
+test_ispl_obj_v2 <- reformat_ispl_obj(x = test_gdm_obj, eco_nm = 'Alps_cmf', prd_nm = 'Period1')
 
 identical(test_ispl_obj, test_ispl_obj_v2) #TRUE
 
 
 # ---------------- scaling iSplines by their max estimated value for each predictor
 
-to_del_ispl <- isplines_grass$Alps_cmf
+to_del_ispl <- isplines_grass_def$Alps_cmf
 
 to_del_max_ispl <- tapply(to_del_ispl$Values_y, INDEX = list(to_del_ispl$Variable_x), max)
 
