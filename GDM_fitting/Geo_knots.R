@@ -1,8 +1,6 @@
 
 #This script includes the R code to compute knots positions for building the GDM-spline relative to the geographical distance between plot-pairs
 
-
-
 #Knots positions are kept fixed when fitting period-specific GDMs, so that the shape of the splines can be compared between periods.
 #Using the same knots ensures that the splines' basis functions for the two periods are identical, and that the difference in coefficients'
 #value is what determines the change in shape of the spline over time. The shapes of the splines should be compared only within the 'common range' of a given predictor,
