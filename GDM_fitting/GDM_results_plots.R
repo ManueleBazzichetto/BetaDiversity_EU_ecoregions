@@ -2,21 +2,16 @@
 
 #This script includes the R code to process and plot GDMs output.
 
+#plot data
 library(ggplot2)
 library(ggpubr)
-library(ggrepel)
+
+#generate tables
+library(flextable)
+library(officer)
 
 
 # ---- objects used in plots
-
-#get vector of ecoregions shared by grasslands and forests
-ecor_union_nm <- intersect(ecor_grass_nm, ecor_for_nm)
-
-#get vector of ecoregions unique to grasslands
-ecor_unq_grass_nm <- setdiff(ecor_grass_nm, ecor_for_nm)
-
-#get vector of ecoregions unique to forests
-ecor_unq_for_nm <- setdiff(ecor_for_nm, ecor_grass_nm)
 
 #load data.frame with information on ecoregion position along elevation, long and lat gradients
 load('/MOTIVATE/GDM_EuropeanEcoregions/tmp_obj/Lon_lat_alt_ecoregions.RData')
@@ -26,213 +21,136 @@ lon_lat_alt_grass$ECO_NM <- row.names(lon_lat_alt_grass)
 lon_lat_alt_for$ECO_NM <- row.names(lon_lat_alt_for)
 
 #check ecor names match
-setdiff(x = lon_lat_alt_grass$ECO_NM, y = unique(dev_part_grass$ECO_NM)) #chr(0)
-setdiff(x = unique(dev_part_grass$ECO_NM), y = lon_lat_alt_grass$ECO_NM) #chr(0)
+identical(expl_dev_gr_def$ECO_NM, expl_dev_gr_fkn$ECO_NM) #T
+setdiff(x = lon_lat_alt_grass$ECO_NM, y = unique(expl_dev_gr_def$ECO_NM)) #chr(0)
+setdiff(x = unique(expl_dev_gr_def$ECO_NM), y = lon_lat_alt_grass$ECO_NM) #chr(0)
 
-setdiff(x = lon_lat_alt_for$ECO_NM, y = unique(dev_part_for$ECO_NM)) #chr(0)
-setdiff(x = unique(dev_part_for$ECO_NM), y = lon_lat_alt_for$ECO_NM) #chr(0)
+identical(expl_dev_for_def$ECO_NM, expl_dev_for_fkn$ECO_NM) #T
+setdiff(x = lon_lat_alt_for$ECO_NM, y = unique(expl_dev_for_def$ECO_NM)) #chr(0)
+setdiff(x = unique(expl_dev_for_def$ECO_NM), y = lon_lat_alt_for$ECO_NM) #chr(0)
+
+#create label for manuscript
+ecor_grass_label <- setNames(sapply(strsplit(x = ecor_grass_nm, split = '_'), function(i) i[1]), nm = ecor_grass_nm)
+
+ecor_for_label <- setNames(sapply(strsplit(ecor_for_nm, split = '_'), function(i) i[1]), nm = ecor_for_nm)
 
 
 # ------------------------------ grasslands
 
+# --------------- change in explained deviance
 
-# ------ deviance explained
+#check explained deviance of the full model is never lower than the deviance explained by reduced models
+all(expl_dev_gr_def$Full >= expl_dev_gr_def$NoClimate); all(expl_dev_gr_def$Full >= expl_dev_gr_def$NoHMI) 
+all(expl_dev_gr_fkn$Full >= expl_dev_gr_fkn$NoClimate); all(expl_dev_gr_fkn$Full >= expl_dev_gr_fkn$NoHMI) 
 
-expl_dev_grass_long <- data.frame(Expl_dev = as.vector(expl_dev_grass),
-                                  ECO_NM = rownames(expl_dev_grass), #this gets recycled
-                                  Period = rep(colnames(expl_dev_grass), each = nrow(expl_dev_grass))) 
+#-- default settings
 
+#compute difference between expl dev of the full vs. reduced model
+expl_dev_gr_def$Expl_dev_clm <- with(expl_dev_gr_def, Full - NoClimate)
+expl_dev_gr_def$Expl_dev_hmi <- with(expl_dev_gr_def, Full - NoHMI)
 
-#order ecoregions so that those included in both grass and for sets appear first
-expl_dev_grass_long$ECO_NM <- factor(expl_dev_grass_long$ECO_NM, levels = c(sort(ecor_union_nm), sort(ecor_unq_grass_nm)))
+#compute ratio between dev expl by climate or hmi and total explained deviance (full model)
+expl_dev_gr_def$Scaled_expdev_clm <- with(expl_dev_gr_def, Expl_dev_clm/Full)
+expl_dev_gr_def$Scaled_expdev_hmi <- with(expl_dev_gr_def, Expl_dev_hmi/Full)
 
+expl_dev_gr_def$Scaled_expdev_clm <- expl_dev_gr_def$Scaled_expdev_clm*100
+expl_dev_gr_def$Scaled_expdev_hmi <- expl_dev_gr_def$Scaled_expdev_hmi*100
 
-expl_dev_grass_plot <- ggplot(data = expl_dev_grass_long, aes(x = ECO_NM, y = Expl_dev, fill = Period)) +
-  geom_col(position = position_dodge2(width = .5)) +
-  scale_fill_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  geom_hline(yintercept = 5, colour = 'orange', linetype = 'dashed', lwd = 1.2) +
-  ylab('Explained deviance (%)') + xlab(NULL) + ggtitle('Grassland') +
+#-- fixed knots
+
+#compute difference between expl dev of the full vs. reduced model
+expl_dev_gr_fkn$Expl_dev_clm <- with(expl_dev_gr_fkn, Full - NoClimate)
+expl_dev_gr_fkn$Expl_dev_hmi <- with(expl_dev_gr_fkn, Full - NoHMI)
+
+#compute ratio between dev expl by climate or hmi and total explained deviance (full model)
+expl_dev_gr_fkn$Scaled_expdev_clm <- with(expl_dev_gr_fkn, (Expl_dev_clm/Full)*100)
+expl_dev_gr_fkn$Scaled_expdev_hmi <- with(expl_dev_gr_fkn, (Expl_dev_hmi/Full)*100)
+
+#-- check correlation between explained deviance under different knots settings
+identical(expl_dev_gr_def$Period, expl_dev_gr_fkn$Period) #T
+
+cor(expl_dev_gr_def$Full, expl_dev_gr_fkn$Full) #0.99
+cor(expl_dev_gr_def$Expl_dev_clm, expl_dev_gr_fkn$Expl_dev_clm) #0.99
+cor(expl_dev_gr_def$Expl_dev_hmi, expl_dev_gr_fkn$Expl_dev_hmi) #0.99
+
+#-- plots difference in explained deviance between Period2 and Period1
+
+#use explained deviance computed under fixed knots settings
+P1_exp_dev_gr_fkn <- expl_dev_gr_fkn[expl_dev_gr_fkn$Period == 'Period1', 4:9]
+P2_exp_dev_gr_fkn <- expl_dev_gr_fkn[expl_dev_gr_fkn$Period == 'Period2', 4:9]
+
+identical(P1_exp_dev_gr_fkn$ECO_NM, P2_exp_dev_gr_fkn$ECO_NM) #T
+
+Diff_expl_dev_gr <- data.frame(ECO_NM = P1_exp_dev_gr_fkn$ECO_NM,
+                               Diff_expdev_clm = P2_exp_dev_gr_fkn$Expl_dev_clm - P1_exp_dev_gr_fkn$Expl_dev_clm,
+                               Diff_expdev_hmi = P2_exp_dev_gr_fkn$Expl_dev_hmi - P1_exp_dev_gr_fkn$Expl_dev_hmi,
+                               Diff_scdev_clm = P2_exp_dev_gr_fkn$Scaled_expdev_clm - P1_exp_dev_gr_fkn$Scaled_expdev_clm,
+                               Diff_scdev_hmi = P2_exp_dev_gr_fkn$Scaled_expdev_hmi - P1_exp_dev_gr_fkn$Scaled_expdev_hmi)
+
+#check ecoregions for which Full explained deviance is < 5% in both periods
+which(with(expl_dev_gr_def, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAtl_mf
+which(with(expl_dev_gr_fkn, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAtl_mf
+
+#drop results for EuAtl_mf
+Diff_expl_dev_gr <- Diff_expl_dev_gr[Diff_expl_dev_gr$ECO_NM != 'EuAtl_mf', ]
+
+Diff_expl_dev_gr$ECO_NM <- factor(Diff_expl_dev_gr$ECO_NM, levels = rev(Diff_expl_dev_gr$ECO_NM))
+
+# -- plot differences in 'raw' and scaled explained deviance
+
+raw_expdev_cl_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_expdev_clm, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_expdev_clm, yend = ECO_NM)) +
+  geom_point(col = "#009E73", size = 4) +
+  scale_y_discrete(labels = ecor_grass_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Climate') +
   theme_pubr() +
-  theme(axis.text.x.bottom = element_text(angle = 45, hjust = 1, vjust = 1, size = 14),
-        axis.text.y.left = element_text(size = 14), axis.title.y = element_text(size = 16),
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16), legend.position = 'bottom',
-        title = element_text(size = 18))
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
 
-# ------ deviance partitions
-
-class(dev_part_grass$VARIABLE_SET) #chr
-unique(dev_part_grass$VARIABLE_SET) #
-
-#consider unique contribution of climate and human, meaning that the part of deviance shared by the two components is excluded
-#this should be the quantity more similar to the variable imporance computed by the gdm package
-cl_hum_part_grass <- dev_part_grass[dev_part_grass$VARIABLE_SET %in% c('climate alone', 'human alone'), ]
-
-#reformat data.frame to have separate fields for deviance in Period1 and Period2
-
-cl_hum_part_grass_prd1 <- cl_hum_part_grass[cl_hum_part_grass$Period == 'Period1', ]
-cl_hum_part_grass_prd2 <- cl_hum_part_grass[cl_hum_part_grass$Period == 'Period2', ]
-
-#check fields actually match
-identical(cl_hum_part_grass_prd1$ECO_NM, cl_hum_part_grass_prd2$ECO_NM) #T
-identical(cl_hum_part_grass_prd1$VARIABLE_SET, cl_hum_part_grass_prd2$VARIABLE_SET) #T
-
-#modify colnames for period-specific quantities
-colnames(cl_hum_part_grass_prd1)[c(2, 3)] <- paste0(colnames(cl_hum_part_grass_prd1)[c(2, 3)], '_Prd1')
-colnames(cl_hum_part_grass_prd2)[c(2, 3)] <- paste0(colnames(cl_hum_part_grass_prd2)[c(2, 3)], '_Prd2')
-
-#cbind data.frames
-cl_hum_part_grass <- cbind(cl_hum_part_grass_prd1[, c('ECO_NM', 'VARIABLE_SET', 'DEVIANCE_Prd1', 'DEVIANCE_scaled_Prd1')],
-                           cl_hum_part_grass_prd2[, c('DEVIANCE_Prd2', 'DEVIANCE_scaled_Prd2')])
-
-
-#rm period-specific datasets
-rm(cl_hum_part_grass_prd1, cl_hum_part_grass_prd2)
-
-#add data on ecor position along elev, long and lat gradients
-cl_hum_part_grass <- dplyr::left_join(x = cl_hum_part_grass, y = lon_lat_alt_grass, by = 'ECO_NM')
-
-#exclude ecoregions with explained deviance never equal to or larger than 5
-which(rowSums((expl_dev_grass >= 5)*1) == 0) #EuAtl_mf
-
-#exclude EuAtl_mf from cl_hum_part_grass
-cl_hum_part_grass <- cl_hum_part_grass[cl_hum_part_grass$ECO_NM != 'EuAtl_mf', ]
-
-#re-code columns with ecoregion position along elev, long and lat gradients
-cl_hum_part_grass$X_ord <- as.numeric(as.factor(cl_hum_part_grass$X_ord))
-cl_hum_part_grass$Y_ord <- as.numeric(as.factor(cl_hum_part_grass$Y_ord))
-cl_hum_part_grass$Alt_ord <- as.numeric(as.factor(cl_hum_part_grass$Alt_ord))
-
-
-cl_hum_grass_alt_plot <- ggplot(cl_hum_part_grass, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = Alt_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Elevation',
-                        breaks = c(min(cl_hum_part_grass$Alt_ord), max(cl_hum_part_grass$Alt_ord)),
-                        labels = c('Low elevation', 'High elevation'), option = 'plasma') +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Grassland - Elevation') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
+scl_expdev_cl_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_scdev_clm, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_scdev_clm, yend = ECO_NM)) +
+  geom_point(col = "#009E73", size = 4) +
+  scale_y_discrete(labels = ecor_grass_label) +
+  ylab(NULL) + xlab('Temporal difference in scaled explained deviance') +
+  ggtitle('Climate') +
   theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
 
-
-cl_hum_grass_long_plot <- ggplot(cl_hum_part_grass, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = X_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Longitude',
-                        breaks = c(min(cl_hum_part_grass$X_ord), max(cl_hum_part_grass$X_ord)),
-                        labels = c('Westward', 'Eastward')) +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Grassland - Longitude') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
+raw_expdev_hmi_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_expdev_hmi, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_expdev_hmi, yend = ECO_NM)) +
+  geom_point(col = "#009E73", size = 4) +
+  scale_y_discrete(labels = ecor_grass_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Human pressures') +
   theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
 
-
-cl_hum_grass_lat_plot <- ggplot(cl_hum_part_grass, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = Y_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Latitude',
-                        breaks = c(min(cl_hum_part_grass$Y_ord), max(cl_hum_part_grass$Y_ord)),
-                        labels = c('Southward', 'Northward'), option = 'mako') +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Grassland - Latitude') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
+scl_expdev_hmi_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_scdev_hmi, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_scdev_hmi, yend = ECO_NM)) +
+  geom_point(col = "#009E73", size = 4) +
+  scale_y_discrete(labels = ecor_grass_label) +
+  ylab(NULL) + xlab('Temporal difference in scaled explained deviance') +
+  ggtitle('Human pressures') +
   theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
 
-# -- alternative visualizations of temporal changes in deviance against gradients
+ggarrange(raw_expdev_cl_gr_plot, raw_expdev_hmi_gr_plot, nrow = 1)
 
-ggplot(cl_hum_part_grass, aes(x = Elevation, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-ggplot(cl_hum_part_grass, aes(x = X_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-ggplot(cl_hum_part_grass, aes(x = Y_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-# -- tests of association between changes in deviance explained and gradients (correlations)
-
-# -- Climate
-
-#Deviance scaled
-
-#Elevation
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
-
-#Deviance
-
-#Elevation
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
-#Longitude # *
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
+ggarrange(scl_expdev_cl_gr_plot, scl_expdev_hmi_gr_plot, nrow = 1)
 
 
-# -- Human pressure
+# --------------- temporal change in splines' shape
 
-#Deviance scaled
 
-#Elevation
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
+#scale splines' value of a given predictor by the max observed across periods for that predictor
 
-#Deviance
+#default settings
 
-#Elevation
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_grass[cl_hum_part_grass$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
-
-# ------ warping functions
-
-#for each variable, scale estimated splines value by their corresponding maximum
-
-isplines_grass_dtf <- do.call(rbind, lapply(isplines_grass, function(dtf) {
+isplines_def_grass_dtf <- do.call(rbind, lapply(isplines_grass_def, function(dtf) {
   
   #compute max value of estimated spline for each variable
   max_ispl <- tapply(dtf[['Values_y']], INDEX = list(dtf[['Variable_x']]), max)
@@ -248,255 +166,16 @@ isplines_grass_dtf <- do.call(rbind, lapply(isplines_grass, function(dtf) {
   
 }))
 
-#modify row names
-row.names(isplines_grass_dtf) <- as.character(seq_len(nrow(isplines_grass_dtf)))
+row.names(isplines_def_grass_dtf) <- as.character(seq_len(nrow(isplines_def_grass_dtf)))
 
-#scale geographic distance to express it in km (rather than meters)
-isplines_grass_dtf[isplines_grass_dtf$Variable_x == 'Geographic', 'Values_x'] <- isplines_grass_dtf[isplines_grass_dtf$Variable_x == 'Geographic', 'Values_x']/1000 
+#fixed knots
 
-#create two plots: one including climate and hmi and another for the other predictors
-
-# -- climate and hmi
-isplines_grass_cl_hmi_dtf <- isplines_grass_dtf[isplines_grass_dtf$Variable_x %in% c('Tavg', 'Prcp', 'Hmi_value'), ]
-
-#re-order levels of Variable_x
-isplines_grass_cl_hmi_dtf$Variable_x <- factor(isplines_grass_cl_hmi_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value'))
-
-#Tavg, Prcp, Hmi_value
-wfuncs_cl_hmi_grass_plot <- ggplot(isplines_grass_cl_hmi_dtf, aes(x = Values_x, y = Scaled_y_values, group = Period, col = Period)) +
-  geom_line(lwd = 1.5) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_grid(ECO_NM ~ Variable_x, scales = 'free',
-             labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
-                                                'Prcp' = 'Precipitation (mm)',
-                                                'Hmi_value' = 'Human pressure'))) +
-  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
-  theme_pubr() +
-  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
-        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
-        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
-
-ggsave(plot = wfuncs_cl_hmi_grass_plot, filename = 'Results_figs/Warping_functions_cl_hmi_grass.jpeg', device = 'jpeg',
-       width = 26, height = 32, units = 'cm', dpi = 300)
-
-# -- remaining predictors
-isplines_grass_rem_dtf <- isplines_grass_dtf[!isplines_grass_dtf$Variable_x %in% c('Tavg', 'Prcp', 'Hmi_value'), ]
-
-wfuncs_rem_grass_plot <- ggplot(isplines_grass_rem_dtf, aes(x = Values_x, y = Scaled_y_values, group = Period, col = Period)) +
-  geom_line(lwd = 1.5) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_grid(ECO_NM ~ Variable_x, scales = 'free',
-             labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (km)',
-                                                'Releve_area_m2' = 'Plot size (m^2)',
-                                                'Roughness' = 'Topo. roughness'))) +
-  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
-  theme_pubr() +
-  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
-        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
-        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
-
-ggsave(plot = wfuncs_rem_grass_plot, filename = 'Results_figs/Warping_functions_rem_grass.jpeg', device = 'jpeg',
-       width = 26, height = 32, units = 'cm', dpi = 300)
-
-# ------------------------------ forests
-
-#deviance explained
-
-expl_dev_for_long <- data.frame(Expl_dev = as.vector(expl_dev_for),
-                                ECO_NM = rownames(expl_dev_for),
-                                Period = rep(colnames(expl_dev_for), each = nrow(expl_dev_for)))
-
-#order ecoregions so that those included in both grass and for sets appear first
-expl_dev_for_long$ECO_NM <- factor(expl_dev_for_long$ECO_NM, levels = c(sort(ecor_union_nm), sort(ecor_unq_for_nm)))
-
-expl_dev_for_plot <- ggplot(data = expl_dev_for_long, aes(x = ECO_NM, y = Expl_dev, fill = Period)) +
-  geom_col(position = position_dodge2(width = .5)) +
-  scale_fill_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  geom_hline(yintercept = 5, colour = 'orange', linetype = 'dashed', lwd = 1.2) +
-  ylab('Explained deviance (%)') + xlab(NULL) + ggtitle('Forest') +
-  theme_pubr() +
-  theme(axis.text.x.bottom = element_text(angle = 45, hjust = 1, vjust = 1, size = 14),
-        axis.text.y.left = element_text(size = 14), axis.title.y = element_text(size = 16),
-        legend.text = element_text(size = 16), legend.title = element_text(size = 16), legend.position = 'bottom',
-        title = element_text(size = 18))
-
-
-# ------ deviance partitions
-
-class(dev_part_for$VARIABLE_SET) #chr
-unique(dev_part_for$VARIABLE_SET)
-
-#consider unique contribution of climate and human
-cl_hum_part_for <- dev_part_for[dev_part_for$VARIABLE_SET %in% c('climate alone', 'human alone'), ]
-
-#reformat to have separate fields for Period1 and Period2
-cl_hum_part_for_prd1 <- cl_hum_part_for[cl_hum_part_for$Period == 'Period1', ]
-cl_hum_part_for_prd2 <- cl_hum_part_for[cl_hum_part_for$Period == 'Period2', ]
-
-#check fields match
-identical(cl_hum_part_for_prd1$ECO_NM, cl_hum_part_for_prd2$ECO_NM) #T
-identical(cl_hum_part_for_prd1$VARIABLE_SET, cl_hum_part_for_prd2$VARIABLE_SET) #T
-
-#modify columns for period-specific quantities
-colnames(cl_hum_part_for_prd1)[c(2, 3)] <- paste(colnames(cl_hum_part_for_prd1)[c(2, 3)], 'Prd1', sep = '_')
-colnames(cl_hum_part_for_prd2)[c(2, 3)] <- paste(colnames(cl_hum_part_for_prd2)[c(2, 3)], 'Prd2', sep = '_')
-
-#cbind data.frames
-cl_hum_part_for <- cbind(cl_hum_part_for_prd1[c('ECO_NM', 'VARIABLE_SET', 'DEVIANCE_Prd1', 'DEVIANCE_scaled_Prd1')],
-                         cl_hum_part_for_prd2[c('DEVIANCE_Prd2', 'DEVIANCE_scaled_Prd2')])
-
-#rm period-specific datasets
-rm(cl_hum_part_for_prd1, cl_hum_part_for_prd2)
-
-#add data on ecor position along elev, long and lat gradients
-cl_hum_part_for <- dplyr::left_join(x = cl_hum_part_for, y = lon_lat_alt_for, by = 'ECO_NM')
-
-#exclude ecor with dev expl never equal to or greater than 5%
-which(rowSums((expl_dev_for >= 5)*1) == 0) #EuAtl_mf
-
-#exclude EuAtl_mf from cl_hum_part_for
-cl_hum_part_for <- cl_hum_part_for[cl_hum_part_for$ECO_NM != 'EuAtl_mf', ]
-
-#re-code columns with ecoregion position along elev, long and lat gradients
-cl_hum_part_for$X_ord <- as.numeric(as.factor(cl_hum_part_for$X_ord))
-cl_hum_part_for$Y_ord <- as.numeric(as.factor(cl_hum_part_for$Y_ord))
-cl_hum_part_for$Alt_ord <- as.numeric(as.factor(cl_hum_part_for$Alt_ord))
-
-
-cl_hum_for_alt_plot <- ggplot(cl_hum_part_for, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = Alt_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Elevation',
-                        breaks = c(min(cl_hum_part_for$Alt_ord), max(cl_hum_part_for$Alt_ord)),
-                        labels = c('Low elevation', 'High elevation'), option = 'plasma') +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Forest - Elevation') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
-  theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
-
-
-cl_hum_for_long_plot <- ggplot(cl_hum_part_for, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = X_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Longitude',
-                        breaks = c(min(cl_hum_part_for$X_ord), max(cl_hum_part_for$X_ord)),
-                        labels = c('Westward', 'Eastward')) +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Forest - Longitude') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
-  theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
-
-
-
-cl_hum_for_lat_plot <- ggplot(cl_hum_part_for, aes(x = DEVIANCE_scaled_Prd1, y = DEVIANCE_scaled_Prd2)) +
-  geom_abline(slope = 1, intercept = 0, colour = 'grey', lty = 'dashed') +
-  geom_point(aes(colour = Y_ord), size = 6, alpha = .6) +
-  geom_text_repel(aes(label = ECO_NM, size = 2), max.overlaps = Inf,
-                  box.padding = .8, show.legend = FALSE, alpha = .8, segment.alpha = 0.6) +
-  scale_color_viridis_c(name = 'Latitude',
-                        breaks = c(min(cl_hum_part_for$Y_ord), max(cl_hum_part_for$Y_ord)),
-                        labels = c('Southward', 'Northward'), option = 'mako') +
-  xlab('Explained deviance - Period1 (%)') + ylab('Explained deviance - Period2 (%)') +
-  xlim(c(0, 80)) + ylim(c(0, 60)) +
-  ggtitle('Forest - Latitude') +
-  facet_wrap(~ VARIABLE_SET, labeller = as_labeller(c('climate alone' = 'Climate', 'human alone' = 'Human pressure'))) +
-  theme_pubr() +
-  theme(plot.title = element_text(size = 18), legend.title = element_blank(), legend.text = element_text(size = 12),
-        strip.text = element_text(size = 16), axis.title = element_text(size = 14), legend.position = 'right')
-
-# -- alternative visualizations of temporal changes in deviance against gradients
-
-ggplot(cl_hum_part_for, aes(x = Elevation, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-ggplot(cl_hum_part_for, aes(x = X_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-ggplot(cl_hum_part_for, aes(x = Y_laea, y = (DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1))) +
-  geom_point() +
-  geom_smooth(method = 'lm', se = F) +
-  facet_wrap(~ VARIABLE_SET) +
-  theme_pubr()
-
-# -- tests of association between changes in deviance explained and gradients (correlations)
-
-# -- Climate
-
-#Deviance scaled
-
-#Elevation
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
-
-#Deviance
-
-#Elevation
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'climate alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
-
-#Human pressure
-
-#Deviance scaled
-
-#Elevation
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_scaled_Prd2 - DEVIANCE_scaled_Prd1, y = Y_laea, method = 'spearman'))
-
-#Deviance
-
-#Elevation
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Elevation, method = 'spearman'))
-#Longitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = X_laea, method = 'spearman'))
-#Latitude
-with(cl_hum_part_for[cl_hum_part_for$VARIABLE_SET == 'human alone', ],
-     cor.test(x = DEVIANCE_Prd2 - DEVIANCE_Prd1, y = Y_laea, method = 'spearman'))
-
-# ------ warping functions
-
-#scale estimated splines' value by their max
-isplines_for_dtf <- do.call(rbind, lapply(isplines_for, function(dtf) {
+isplines_fkn_grass_dtf <- do.call(rbind, lapply(isplines_grass_fkn, function(dtf) {
   
-  #compute max estimated ispline value
+  #compute max value of estimated spline for each variable
   max_ispl <- tapply(dtf[['Values_y']], INDEX = list(dtf[['Variable_x']]), max)
   
-  #add field with max estimated value
+  #add column with max estimated value of isplines
   dtf[['Max_y_value']] <- as.double(unname(max_ispl[dtf[['Variable_x']]]))
   
   #add column with scaled values of estimated splines
@@ -505,79 +184,488 @@ isplines_for_dtf <- do.call(rbind, lapply(isplines_for, function(dtf) {
   #return result
   return(dtf)
   
+}))
+
+row.names(isplines_fkn_grass_dtf) <- as.character(seq_len(nrow(isplines_fkn_grass_dtf)))
+
+
+#compare splines' shape between default and fixed knots settings
+
+isplines_grass_comp <- rbind(data.frame(isplines_def_grass_dtf, Setting = 'Default'),
+                             data.frame(isplines_fkn_grass_dtf, Setting = 'Fixed_knots'))
+
+
+ggplot(isplines_grass_comp, aes(x = Values_x, y = Values_y, col = Period)) +
+  geom_line(aes(linetype = Setting)) +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free') +
+  theme_pubr()
+
+#in this case, splines are not comparable because they are scaled by a different maximum
+ggplot(isplines_grass_comp, aes(x = Values_x, y = Scaled_y_values, col = Period)) +
+  geom_line(aes(linetype = Setting)) +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free') +
+  theme_pubr()
+  
+
+#plot splines computed with fixed knots and highlight the area within which they can be compared
+
+#combine the 'common range' of the different ecoregions into a single data.frame
+
+com_rng_gr_dtf <- do.call(rbind, lapply(names(com_rng_gr), function(eco_nm) {
+  
+  dtf <- com_rng_gr[[eco_nm]]
+  
+  dtf$ECO_NM <- eco_nm
+  
+  return(dtf)
+  
   }))
 
 
-#modify row.names
-row.names(isplines_for_dtf) <- as.character(seq_len(nrow(isplines_for_dtf)))
+com_rng_gr_dtf <- tidyr::pivot_longer(data = com_rng_gr_dtf, cols = -c(Stats, ECO_NM), names_to = 'Variable_x', values_to = 'Value')
 
-#scale geographic distance to express it in km
-isplines_for_dtf[isplines_for_dtf$Variable_x == 'Geographic', 'Values_x'] <- isplines_for_dtf[isplines_for_dtf$Variable_x == 'Geographic', 'Values_x']/1000
+com_rng_gr_dtf <- as.data.frame(tidyr::pivot_wider(com_rng_gr_dtf, names_from = Stats, values_from = Value))
 
+#check differences in names' variables between com_rng_gr_dtf and isplines_fkn_grass_dtf
+setdiff(unique(com_rng_gr_dtf$Variable_x), unique(isplines_fkn_grass_dtf$Variable_x)) #Geo_dist
+setdiff(unique(isplines_fkn_grass_dtf$Variable_x), unique(com_rng_gr_dtf$Variable_x)) #Geographic
 
-#create two plots: one including climate and hmi and another for the remaining predictors
+#modify Geo_dist
+com_rng_gr_dtf$Variable_x[com_rng_gr_dtf$Variable_x == 'Geo_dist'] <- "Geographic"
+
+#drop EuAtl_mf
+com_rng_gr_dtf <- com_rng_gr_dtf[com_rng_gr_dtf$ECO_NM != "EuAtl_mf", ]
+isplines_fkn_grass_dtf <- isplines_fkn_grass_dtf[isplines_fkn_grass_dtf$ECO_NM != "EuAtl_mf", ]
+
+#transf ECO_NM to factor
+com_rng_gr_dtf$ECO_NM <- factor(com_rng_gr_dtf$ECO_NM, levels = unique(com_rng_gr_dtf$ECO_NM))
+isplines_fkn_grass_dtf$ECO_NM <- factor(isplines_fkn_grass_dtf$ECO_NM, levels = unique(isplines_fkn_grass_dtf$ECO_NM))
+
+#create two plots: one including climate and hmi and another for the other predictors
 
 # -- climate and hmi
+com_rng_gr_cl_hmi_dtf <- com_rng_gr_dtf[com_rng_gr_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+isplfkn_clhmi_grass_dtf <- isplines_fkn_grass_dtf[isplines_fkn_grass_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
 
-isplines_for_cl_hmi_dtf <- isplines_for_dtf[isplines_for_dtf$Variable_x %in% c('Tavg', 'Prcp', 'Hmi_value'), ]
+com_rng_gr_cl_hmi_dtf$Variable_x <- factor(com_rng_gr_cl_hmi_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value'))
+isplfkn_clhmi_grass_dtf$Variable_x <- factor(isplfkn_clhmi_grass_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value'))
 
-#re-order levels of Variable_x
-isplines_for_cl_hmi_dtf$Variable_x <- factor(isplines_for_cl_hmi_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value'))
-
-#Tavg, Prcp, Hmi_value
-wfuncs_cl_hmi_for_plot <- ggplot(isplines_for_cl_hmi_dtf, aes(x = Values_x, y = Scaled_y_values, group = Period, col = Period)) +
+spl_cl_hmi_grass_plot <- ggplot(isplfkn_clhmi_grass_dtf, aes(x = Values_x, y = Scaled_y_values, col = Period, group = Period)) +
+  geom_rect(data = com_rng_gr_cl_hmi_dtf,
+            aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_grid(ECO_NM ~ Variable_x, scales = 'free', labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
-                                                                                      'Prcp' = 'Precipitation (mm)',
-                                                                                      'Hmi_value' = 'Human pressure'))) +
-  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
+             labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
+                                                'Prcp' = 'Precipitation (mm)',
+                                                'Hmi_value' = 'Human pressures'),
+                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl_mf'])) +
+  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
-  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18), axis.title.y = element_text(size = 16),
-        strip.text.y.right = element_text(size = 14), strip.text.x.top = element_text(size = 16),
-        legend.position = 'bottom', plot.title = element_text(size = 20))
+  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
+        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
+        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
 
 
-ggsave(plot = wfuncs_cl_hmi_for_plot, filename = 'Results_figs/Warping_functions_cl_hmi_for.jpeg', device = 'jpeg',
+ggsave(plot = spl_cl_hmi_grass_plot, filename = 'Results_figs/Splines_cl_hmi_grass.jpeg', device = 'jpeg',
        width = 26, height = 32, units = 'cm', dpi = 300)
 
 
 # -- remaining predictors
+com_rng_gr_rem_dtf <- com_rng_gr_dtf[!com_rng_gr_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+isplfkn_rem_grass_dtf <- isplines_fkn_grass_dtf[!isplines_fkn_grass_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
 
-isplines_for_rem_dtf <- isplines_for_dtf[!isplines_for_dtf$Variable_x %in% c('Tavg', 'Prcp', 'Hmi_value'), ]
+com_rng_gr_rem_dtf$Variable_x <- factor(com_rng_gr_rem_dtf$Variable_x, levels = unique(com_rng_gr_rem_dtf$Variable_x))
+isplfkn_rem_grass_dtf$Variable_x <- factor(isplfkn_rem_grass_dtf$Variable_x, levels = unique(com_rng_gr_rem_dtf$Variable_x))
 
-wfuncs_rem_for_plot <- ggplot(isplines_for_rem_dtf, aes(x = Values_x, y = Scaled_y_values, group = Period, col = Period)) +
+
+spl_rem_grass_plot <- ggplot(isplfkn_rem_grass_dtf, aes(x = Values_x, y = Scaled_y_values, col = Period, group = Period)) +
+  geom_rect(data = com_rng_gr_rem_dtf,
+            aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_grid(ECO_NM ~ Variable_x, scales = 'free', labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (km)',
-                                                                                      'Releve_area_m2' = 'Plot size (m^2)',
-                                                                                      'Roughness' = 'Topo. roughness'))) +
-  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
+             labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
+                                                'Releve_area_m2' = 'Plot size (m^2)',
+                                                'Roughness' = 'Surface ruggedness'),
+                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl_mf'])) +
+  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
-  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18), axis.title.y = element_text(size = 16),
-        strip.text.y.right = element_text(size = 14), strip.text.x.top = element_text(size = 16),
-        legend.position = 'bottom', plot.title = element_text(size = 20))
+  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
+        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
+        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
 
-ggsave(plot = wfuncs_rem_for_plot, filename = 'Results_figs/Warping_functions_rem_for.jpeg', device = 'jpeg',
+
+ggsave(plot = spl_rem_grass_plot, filename = 'Results_figs/Splines_rem_grass.jpeg', device = 'jpeg',
        width = 26, height = 32, units = 'cm', dpi = 300)
 
 
-# ------------------------------ combined grasslands and forests plots
+# ------------------------------ forests
+
+# --------------- change in explained deviance
+
+#check explained deviance of the full model is never lower than the deviance explained by reduced models
+all(expl_dev_for_def$Full >= expl_dev_for_def$NoClimate); all(expl_dev_for_def$Full >= expl_dev_for_def$NoHMI) 
+all(expl_dev_for_fkn$Full >= expl_dev_for_fkn$NoClimate); all(expl_dev_for_fkn$Full >= expl_dev_for_fkn$NoHMI)
+
+#-- default settings
+
+#compute difference between expl dev of the full vs. reduced model
+expl_dev_for_def$Expl_dev_clm <- with(expl_dev_for_def, Full - NoClimate)
+expl_dev_for_def$Expl_dev_hmi <- with(expl_dev_for_def, Full - NoHMI)
+
+#compute ratio between dev expl by climate or hmi and total explained deviance (full model)
+expl_dev_for_def$Scaled_expdev_clm <- with(expl_dev_for_def, (Expl_dev_clm/Full)*100)
+expl_dev_for_def$Scaled_expdev_hmi <- with(expl_dev_for_def, (Expl_dev_hmi/Full)*100)
+
+#-- fixed knots
+
+#compute difference between expl dev of the full vs. reduced model
+expl_dev_for_fkn$Expl_dev_clm <- with(expl_dev_for_fkn, Full - NoClimate)
+expl_dev_for_fkn$Expl_dev_hmi <- with(expl_dev_for_fkn, Full - NoHMI)
+
+#compute ratio between dev expl by climate or hmi and total explained deviance (full model)
+expl_dev_for_fkn$Scaled_expdev_clm <- with(expl_dev_for_fkn, (Expl_dev_clm/Full)*100)
+expl_dev_for_fkn$Scaled_expdev_hmi <- with(expl_dev_for_fkn, (Expl_dev_hmi/Full)*100)
+
+#-- check correlation between explained deviance under different knots settings
+identical(expl_dev_for_def$Period, expl_dev_for_fkn$Period) #T
+
+cor(expl_dev_for_def$Full, expl_dev_for_fkn$Full) #0.99
+cor(expl_dev_for_def$Expl_dev_clm, expl_dev_for_fkn$Expl_dev_clm) #0.99
+cor(expl_dev_for_def$Expl_dev_hmi, expl_dev_for_fkn$Expl_dev_hmi) #0.99
+
+#-- plots difference in explained deviance between Period2 and Period1
+
+#use explained deviance computed under fixed knots settings
+P1_exp_dev_for_fkn <- expl_dev_for_fkn[expl_dev_for_fkn$Period == 'Period1', 4:9]
+P2_exp_dev_for_fkn <- expl_dev_for_fkn[expl_dev_for_fkn$Period == 'Period2', 4:9]
+
+identical(P1_exp_dev_for_fkn$ECO_NM, P2_exp_dev_for_fkn$ECO_NM) #T
+
+Diff_expl_dev_for <- data.frame(ECO_NM = P1_exp_dev_for_fkn$ECO_NM,
+                                Diff_expdev_clm = P2_exp_dev_for_fkn$Expl_dev_clm - P1_exp_dev_for_fkn$Expl_dev_clm,
+                                Diff_expdev_hmi = P2_exp_dev_for_fkn$Expl_dev_hmi - P1_exp_dev_for_fkn$Expl_dev_hmi,
+                                Diff_scdev_clm = P2_exp_dev_for_fkn$Scaled_expdev_clm - P1_exp_dev_for_fkn$Scaled_expdev_clm,
+                                Diff_scdev_hmi = P2_exp_dev_for_fkn$Scaled_expdev_hmi - P1_exp_dev_for_fkn$Scaled_expdev_hmi
+                                )
+
+#check ecoregions for which Full explained deviance is < 5% in both periods
+which(with(expl_dev_for_def, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAtl_mf
+which(with(expl_dev_for_fkn, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAtl_mf
+
+#drop results for EuAtl_mf
+Diff_expl_dev_for <- Diff_expl_dev_for[Diff_expl_dev_for$ECO_NM != 'EuAtl_mf', ]
+
+Diff_expl_dev_for$ECO_NM <- factor(Diff_expl_dev_for$ECO_NM, levels = rev(Diff_expl_dev_for$ECO_NM))
+
+# -- plot differences in 'raw' and scaled explained deviance
+
+raw_expdev_cl_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_expdev_clm, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_expdev_clm, yend = ECO_NM)) +
+  geom_point(col = "#A6761D", size = 4) +
+  scale_y_discrete(labels = ecor_for_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Climate') +
+  theme_pubr() +
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
+
+scl_expdev_cl_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_scdev_clm, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_scdev_clm, yend = ECO_NM)) +
+  geom_point(col = "#A6761D", size = 4) +
+  scale_y_discrete(labels = ecor_for_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Climate') +
+  theme_pubr() +
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
+
+raw_expdev_hmi_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_expdev_hmi, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_expdev_hmi, yend = ECO_NM)) +
+  geom_point(col = "#A6761D", size = 4) +
+  scale_y_discrete(labels = ecor_for_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Human pressures') +
+  theme_pubr() +
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
+
+scl_expdev_hmi_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_scdev_hmi, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'gray', linetype = 'dashed') +
+  geom_segment(aes(x = 0, xend = Diff_scdev_hmi, yend = ECO_NM)) +
+  geom_point(col = "#A6761D", size = 4) +
+  scale_y_discrete(labels = ecor_for_label) +
+  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ggtitle('Human pressures') +
+  theme_pubr() +
+  theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
+
+ggarrange(raw_expdev_cl_for_plot, scl_expdev_cl_for_plot, nrow = 1)
+
+ggarrange(raw_expdev_hmi_for_plot, scl_expdev_hmi_for_plot)
+
+# --------------- temporal change in splines' shape
 
 
-expl_dev_combined <- ggarrange(expl_dev_grass_plot, expl_dev_for_plot, nrow = 2, common.legend = T, legend = 'right')
+#scale splines' value of a given predictor by the max observed across periods for that predictor
 
-ggsave('Results_figs/Explained_dev_for_grass.jpeg', plot = expl_dev_combined, device = 'jpeg', dpi = 300,
-       units = 'cm', width = 20, height = 15)
+#default settings
+
+isplines_def_for_dtf <- do.call(rbind, lapply(isplines_for_def, function(dtf) {
+  
+  #compute max value of estimated spline for each variable
+  max_ispl <- tapply(dtf[['Values_y']], INDEX = list(dtf[['Variable_x']]), max)
+  
+  #add column with max estimated value of isplines
+  dtf[['Max_y_value']] <- as.double(unname(max_ispl[dtf[['Variable_x']]]))
+  
+  #add column with scaled values of estimated splines
+  dtf[['Scaled_y_values']] <- dtf[['Values_y']]/dtf[['Max_y_value']]
+  
+  #return result
+  return(dtf)
+  
+}))
+
+row.names(isplines_def_for_dtf) <- as.character(seq_len(nrow(isplines_def_for_dtf)))
+
+#fixed knots
+
+isplines_fkn_for_dtf <- do.call(rbind, lapply(isplines_for_fkn, function(dtf) {
+  
+  #compute max value of estimated spline for each variable
+  max_ispl <- tapply(dtf[['Values_y']], INDEX = list(dtf[['Variable_x']]), max)
+  
+  #add column with max estimated value of isplines
+  dtf[['Max_y_value']] <- as.double(unname(max_ispl[dtf[['Variable_x']]]))
+  
+  #add column with scaled values of estimated splines
+  dtf[['Scaled_y_values']] <- dtf[['Values_y']]/dtf[['Max_y_value']]
+  
+  #return result
+  return(dtf)
+  
+}))
+
+row.names(isplines_fkn_for_dtf) <- as.character(seq_len(nrow(isplines_fkn_for_dtf)))
+
+#compare splines' shape between default and fixed knots settings
+
+isplines_for_comp <- rbind(data.frame(isplines_def_for_dtf, Setting = 'Default'),
+                           data.frame(isplines_fkn_for_dtf, Setting = 'Fixed_knots'))
+
+ggplot(isplines_for_comp, aes(x = Values_x, y = Values_y, col = Period)) +
+  geom_line(aes(linetype = Setting)) +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free') +
+  theme_pubr()
 
 
-lon_lat_elev_grass_plot <- ggarrange(cl_hum_grass_long_plot, cl_hum_grass_lat_plot, cl_hum_grass_alt_plot, nrow = 3, ncol = 1)
+#plot splines computed with fixed knots and highlight the area within which they can be compared
 
-ggsave('Results_figs/Dev_part_cl_hmi_grass.jpeg', plot = lon_lat_elev_grass_plot, device = 'jpeg', dpi = 300,
-       units = 'cm', width = 26, height = 34)
+#combine the 'common range' of the different ecoregions into a single data.frame
 
-lon_lat_elev_for_plot <- ggarrange(cl_hum_for_long_plot, cl_hum_for_lat_plot, cl_hum_for_alt_plot, nrow = 3, ncol = 1)
+com_rng_for_dtf <- do.call(rbind, lapply(names(com_rng_for), function(eco_nm) {
+  
+  dtf <- com_rng_for[[eco_nm]]
+  
+  dtf$ECO_NM <- eco_nm
+  
+  return(dtf)
+  
+  }))
 
-ggsave('Results_figs/Dev_part_cl_hmi_for.jpeg', plot = lon_lat_elev_for_plot, device = 'jpeg', dpi = 300,
-       units = 'cm', width = 26, height = 34)
+com_rng_for_dtf <- tidyr::pivot_longer(data = com_rng_for_dtf, cols = -c(Stats, ECO_NM), names_to = 'Variable_x',
+                                       values_to = 'Value')
+
+
+com_rng_for_dtf <- as.data.frame(tidyr::pivot_wider(data = com_rng_for_dtf, names_from = Stats, values_from = Value))
+
+#modify Geo_dist
+com_rng_for_dtf$Variable_x[com_rng_for_dtf$Variable_x == 'Geo_dist'] <- 'Geographic'
+
+#drop EuAtl_mf
+com_rng_for_dtf <- com_rng_for_dtf[com_rng_for_dtf$ECO_NM != 'EuAtl_mf', ]
+isplines_fkn_for_dtf <- isplines_fkn_for_dtf[isplines_fkn_for_dtf$ECO_NM != 'EuAtl_mf', ]
+
+#transform ECO_NM to factor
+com_rng_for_dtf$ECO_NM <- factor(com_rng_for_dtf$ECO_NM, levels = unique(com_rng_for_dtf$ECO_NM))
+isplines_fkn_for_dtf$ECO_NM <- factor(isplines_fkn_for_dtf$ECO_NM, levels = unique(isplines_fkn_for_dtf$ECO_NM))
+
+#create two plots: one including climate and hmi and another for the other predictors
+
+# -- climate and hmi
+com_rng_for_cl_hmi_dtf <- com_rng_for_dtf[com_rng_for_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+isplfkn_clhmi_for_dtf <- isplines_fkn_for_dtf[isplines_fkn_for_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+
+com_rng_for_cl_hmi_dtf$Variable_x <- factor(com_rng_for_cl_hmi_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value'))
+isplfkn_clhmi_for_dtf$Variable_x <- factor(isplfkn_clhmi_for_dtf$Variable_x, levels = c('Tavg', 'Prcp', 'Hmi_value')) 
+
+spl_cl_hmi_for_plot <- ggplot(isplfkn_clhmi_for_dtf, aes(x = Values_x, y = Scaled_y_values, col = Period, group = Period)) +
+  geom_rect(data = com_rng_for_cl_hmi_dtf,
+            aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
+  geom_line(lwd = 1.5) +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
+             labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
+                                                'Prcp' = 'Precipitation (mm)',
+                                                'Hmi_value' = 'Human pressures'),
+                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl_mf'])) +
+  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
+  theme_pubr() +
+  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
+        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
+        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
+
+ggsave(plot = spl_cl_hmi_for_plot, filename = 'Results_figs/Splines_cl_hmi_for.jpeg', device = 'jpeg',
+       width = 26, height = 32, units = 'cm', dpi = 300)
+
+
+# -- remaining predictors
+com_rng_for_rem_dtf <- com_rng_for_dtf[!com_rng_for_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+isplfkn_rem_for_dtf <- isplines_fkn_for_dtf[!isplines_fkn_for_dtf$Variable_x %in% c('Prcp', 'Tavg', 'Hmi_value'), ]
+
+com_rng_for_rem_dtf$Variable_x <- factor(com_rng_for_rem_dtf$Variable_x, levels = unique(com_rng_for_rem_dtf$Variable_x))
+isplfkn_rem_for_dtf$Variable_x <- factor(isplfkn_rem_for_dtf$Variable_x, levels = unique(isplfkn_rem_for_dtf$Variable_x))
+
+
+spl_rem_for_plot <- ggplot(isplfkn_rem_for_dtf, aes(x = Values_x, y = Scaled_y_values, col = Period, group = Period)) +
+  geom_rect(data = com_rng_for_rem_dtf,
+            aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
+  geom_line(lwd = 1.5) +
+  scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+  facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
+             labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
+                                                'Releve_area_m2' = 'Plot size (m^2)',
+                                                'Roughness' = 'Surface ruggedness'),
+                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl_mf'])) +
+  ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
+  theme_pubr() +
+  theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
+        axis.title.y = element_text(size = 16), strip.text.y.right = element_text(size = 14),
+        strip.text.x.top = element_text(size = 16), legend.position = 'bottom', plot.title = element_text(size = 20))
+
+
+ggsave(plot = spl_rem_for_plot, filename = 'Results_figs/Splines_rem_for.jpeg', device = 'jpeg',
+       width = 26, height = 32, units = 'cm', dpi = 300)
+
+
+# ----------------- combine plots of explained deviance for the two habitats
+
+#raw explained deviance
+
+raw_xlim_cl <- c(-7.5, 3.5)
+raw_xlim_hmi <- c(-0.5, 2)
+
+comb_raw_gr <- ggarrange(raw_expdev_cl_gr_plot +
+                           xlab(NULL) +
+                           xlim(raw_xlim_cl),
+                         raw_expdev_hmi_gr_plot +
+                           xlab(NULL) +
+                           xlim(raw_xlim_hmi), nrow = 1)
+
+comb_raw_gr <- annotate_figure(comb_raw_gr, top = text_grob('Grassland', size = 24))
+
+comb_raw_for <- ggarrange(raw_expdev_cl_for_plot +
+                            xlim(raw_xlim_cl),
+                          raw_expdev_hmi_for_plot +
+                            xlim(raw_xlim_hmi), nrow = 1)
+
+comb_raw_for <- annotate_figure(comb_raw_for, top = text_grob('Forest', size = 24))
+
+comb_raw_gr_for <- ggarrange(comb_raw_gr, comb_raw_for, ncol = 1)
+
+ggsave(plot = comb_raw_gr_for, filename = 'Results_figs/Raw_exp_dev_comb.jpeg', device = 'jpeg',
+       width = 26, height = 32, units = 'cm', dpi = 300)
+
+#scaled explained deviance
+
+sc_xlim_cl <- c(-48, 9)
+sc_xlim_hmi <- c(-9, 21)
+
+comb_sc_gr <- ggarrange(scl_expdev_cl_gr_plot +
+                          xlab(NULL) +
+                          xlim(sc_xlim_cl),
+                        scl_expdev_hmi_gr_plot +
+                          xlab(NULL) +
+                          xlim(sc_xlim_hmi), nrow = 1)
+
+
+comb_sc_gr <- annotate_figure(comb_sc_gr, top = text_grob('Grassland', size = 24))
+
+comb_sc_for <- ggarrange(scl_expdev_cl_for_plot +
+                           xlim(sc_xlim_cl),
+                         scl_expdev_hmi_for_plot +
+                           xlim(sc_xlim_hmi))
+
+comb_sc_for <- annotate_figure(comb_sc_for, top = text_grob('Forest', size = 24))
+
+comb_sc_gr_for <- ggarrange(comb_sc_gr, comb_sc_for, ncol = 1)
+
+ggsave(plot = comb_sc_gr_for, filename = 'Results_figs/Scl_exp_dev_comb.jpeg', device = 'jpeg',
+       width = 26, height = 32, units = 'cm', dpi = 300)
+
+
+# ----------------- generate tables with explained deviance
+
+# -- grassland
+
+exp_dev_gr_tab <- expl_dev_gr_fkn[c('ECO_NM', 'Period', 'Full', 'Expl_dev_clm', 'Expl_dev_hmi', 'Scaled_expdev_clm', 'Scaled_expdev_hmi')]
+
+#cbind(exp_dev_gr_tab$ECO_NM, unname(ecor_grass_label[exp_dev_gr_tab$ECO_NM]))
+exp_dev_gr_tab$ECO_NM <- unname(ecor_grass_label[exp_dev_gr_tab$ECO_NM])
+
+colnames(exp_dev_gr_tab) <- c('Ecoregion', 'Period', 'Total expl. dev.',
+                              'Expl. dev. - Clim.', 'Expl. dev. - H.Pr.',
+                              'Sc. dev. - Clim.', 'Sc. dev. - H.Pr.')
+
+
+#transform to flextable
+exp_dev_gr_tab <- flextable(exp_dev_gr_tab)
+#round to 1st digit
+exp_dev_gr_tab <- colformat_double(exp_dev_gr_tab, digits = 1)
+#bold header
+exp_dev_gr_tab <- bold(exp_dev_gr_tab, bold = TRUE, part = 'header')
+#cell merging
+exp_dev_gr_tab <- merge_v(exp_dev_gr_tab, j = ~ Ecoregion)
+#bottom border
+exp_dev_gr_tab <- border_inner_h(exp_dev_gr_tab, border = fp_border(color="gray", width = 1), part = 'body')
+#autofit
+exp_dev_gr_tab <- set_table_properties(x = exp_dev_gr_tab, layout = 'autofit', width = 1)
+#save output
+save_as_docx(exp_dev_gr_tab, path = 'Results_tabs/Exp_dev_grass.docx')
+
+# -- forest
+
+exp_dev_for_tab <- expl_dev_for_fkn[c('ECO_NM', 'Period', 'Full', 'Expl_dev_clm', 'Expl_dev_hmi', 'Scaled_expdev_clm', 'Scaled_expdev_hmi')]
+
+#cbind(exp_dev_for_tab$ECO_NM, unname(ecor_for_label[exp_dev_for_tab$ECO_NM]))
+exp_dev_for_tab$ECO_NM <- unname(ecor_for_label[exp_dev_for_tab$ECO_NM])
+
+colnames(exp_dev_for_tab) <- c('Ecoregion', 'Period', 'Total expl. dev.',
+                               'Expl. dev. - Clim.', 'Expl. dev. - H.Pr.',
+                               'Sc. dev. - Clim.', 'Sc. dev. - H.Pr.')
+
+#transform to flextable
+exp_dev_for_tab <- flextable(exp_dev_for_tab)
+#round to 1st digit
+exp_dev_for_tab <- colformat_double(exp_dev_for_tab, digits = 1)
+#bold header
+exp_dev_for_tab <- bold(exp_dev_for_tab, bold = T, part = 'header')
+#cell merging
+exp_dev_for_tab <- merge_v(exp_dev_for_tab, j = ~ Ecoregion)
+#bottom border
+exp_dev_for_tab <- border_inner_h(exp_dev_for_tab, border = fp_border(color="gray", width = 1), part = 'body')
+#autofit
+exp_dev_for_tab <- set_table_properties(x = exp_dev_for_tab, layout = 'autofit', width = 1)
+#save output
+save_as_docx(exp_dev_for_tab, path = 'Results_tabs/Exp_dev_for.docx')
+
 
