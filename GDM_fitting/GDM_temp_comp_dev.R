@@ -14,6 +14,10 @@ library(glmmTMB)
 library(performance)
 library(DHARMa)
 
+#generate tables
+library(flextable)
+library(officer)
+
 
 # ------------------------------ test temporal differences in overall deviance
 
@@ -376,6 +380,107 @@ summary(tcomp_dev_hmi_mod8) #greater mean sc exp dev in Period2, lower mean sc e
 
 with(temp_comp_dev_dt, tapply(Scaled_expdev_hmi, INDEX = list(Habitat), mean))
 with(temp_comp_dev_dt, tapply(Scaled_expdev_hmi, INDEX = list(Period), mean))
+
+
+# ----------------- generate Analysis of Deviance tables
+
+#to_del <- car::Anova(tcomp_dev_mod2)
+#as.data.frame(to_del)
+
+#tot expl deviance: tcomp_dev_mod2
+res_tot_dev <- as.data.frame(car::Anova(tcomp_dev_mod2))
+res_tot_dev$Response <- 'Total'
+
+# -- climate
+
+#expl dev clm: tcomp_dev_climate_mod2
+res_expdev_clm <- as.data.frame(car::Anova(tcomp_dev_climate_mod2))
+res_expdev_clm$Response <- 'Exp. dev. Climate'
+
+#sc expl dev clm: tcomp_dev_climate_mod4
+res_scdev_clm <- as.data.frame(car::Anova(tcomp_dev_climate_mod4))
+res_scdev_clm$Response <- 'Sc. dev. Climate'
+
+# -- hmi
+
+#expl dev hmi: tcomp_dev_hmi_mod4
+res_expdev_hmi <- as.data.frame(car::Anova(tcomp_dev_hmi_mod4))
+res_expdev_hmi$Response <- 'Exp. dev. H.pres.'
+
+#sc expl dev hmi: tcomp_dev_hmi_mod8
+res_scdev_hmi <- as.data.frame(car::Anova(tcomp_dev_hmi_mod8))
+res_scdev_hmi$Response <- 'Sc. dev. H.pres.'
+
+#combine tables and re-order columns
+res_mod_table <- do.call(rbind, lapply(list(res_tot_dev, res_expdev_clm, res_scdev_clm, res_expdev_hmi, res_scdev_hmi), function(dtf) {
+  
+  #add Predictor column
+  dtf$Predictor <- row.names(dtf)
+  
+  #re-order cols
+  dtf <- dtf[c('Response', 'Predictor', 'Chisq', 'Df', 'Pr(>Chisq)')]
+  
+  return(dtf)
+  
+  }))
+
+row.names(res_mod_table) <- as.character(seq_len(nrow(res_mod_table)))
+
+#compute R2
+
+#total
+r2_tot_dev <- performance::r2(tcomp_dev_mod2)
+
+#expl dev clm
+r2_expdev_clm <- performance::r2(tcomp_dev_climate_mod2)
+#sc dev clm
+r2_scdev_clm <- performance::r2(tcomp_dev_climate_mod4)
+
+#expl dev hmi
+r2_expdev_hmi <- performance::r2(tcomp_dev_hmi_mod4)
+#sc dev hmi
+r2_scdev_hmi <- performance::r2(tcomp_dev_hmi_mod8)
+
+#add R2 to res_mod_table
+res_mod_table[['Marginal R2']] <- NA
+res_mod_table[['Conditional R2']] <- NA
+
+res_mod_table[res_mod_table$Response == 'Total', 'Marginal R2'] <- unname(r2_tot_dev$R2_marginal)
+res_mod_table[res_mod_table$Response == 'Total', 'Conditional R2'] <- unname(r2_tot_dev$R2_conditional)
+
+res_mod_table[res_mod_table$Response == 'Exp. dev. Climate', 'Marginal R2'] <- unname(r2_expdev_clm$R2_marginal)
+res_mod_table[res_mod_table$Response == 'Exp. dev. Climate', 'Conditional R2'] <- unname(r2_expdev_clm$R2_conditional)
+
+res_mod_table[res_mod_table$Response == 'Sc. dev. Climate', 'Marginal R2'] <- unname(r2_scdev_clm$R2_marginal)
+res_mod_table[res_mod_table$Response == 'Sc. dev. Climate', 'Conditional R2'] <- unname(r2_scdev_clm$R2_conditional)
+
+res_mod_table[res_mod_table$Response == 'Exp. dev. H.pres.', 'Marginal R2'] <- unname(r2_expdev_hmi$R2)
+res_mod_table[res_mod_table$Response == 'Sc. dev. H.pres.', 'Marginal R2'] <- unname(r2_scdev_hmi$R2)
+
+#R2 expressed in %
+res_mod_table[['Marginal R2']] <- res_mod_table[['Marginal R2']]*100
+res_mod_table[['Conditional R2']] <- res_mod_table[['Conditional R2']]*100
+
+
+#save table
+
+#transform to flextable
+res_mod_table <- flextable(res_mod_table)
+#round to 1st digit R2 values
+res_mod_table <- colformat_double(res_mod_table, j = c('Marginal R2', 'Conditional R2'), digits = 1)
+#round to third digit test values and p-values
+res_mod_table <- colformat_double(res_mod_table, j = c('Chisq', 'Pr(>Chisq)'), digits = 3)
+#bold header
+res_mod_table <- bold(res_mod_table, bold = T, part = 'header')
+#cell merging
+res_mod_table <- merge_v(res_mod_table, j = ~ Response)
+#bottom border
+res_mod_table <- border_inner_h(res_mod_table, border = fp_border(color="gray", width = 1), part = 'body')
+#autofit
+res_mod_table <- set_table_properties(x = res_mod_table, layout = 'autofit', width = 1)
+#save output
+save_as_docx(res_mod_table, path = 'Results_tabs/Mod_res.docx')
+
 
 
 
