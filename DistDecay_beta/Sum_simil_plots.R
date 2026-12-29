@@ -5,7 +5,7 @@ library(ggplot2)
 library(ggpubr)
 #packages to save tables
 library(flextable) #installed on 17 Sept 2026
-#library(officer) #installed on 17 Sept 2026
+library(officer) #installed on 17 Sept 2026
 
 # -- objects used in plots
 
@@ -23,7 +23,13 @@ ecor_unq_for_nm <- setdiff(names(summary_for), names(summary_grass))
 # -- grassland
 eco_nm_lev_grass <- c(sort(ecor_union_nm), sort(ecor_unq_grass_nm))
 
+# -- forest
 eco_nm_lev_for <- c(sort(ecor_union_nm), sort(ecor_unq_for_nm))
+
+#ecoregion labels for plots
+ecor_label_grass <- setNames(sapply(strsplit(eco_nm_lev_grass, split = '_'), function(i) i[1]), nm = eco_nm_lev_grass)
+
+ecor_label_for <- setNames(sapply(strsplit(eco_nm_lev_for, split = '_'), function(i) i[1]), nm = eco_nm_lev_for)
 
 # ------------------ grasslands
 
@@ -51,8 +57,9 @@ Period_summ_grass$ECO_NM <- factor(Period_summ_grass$ECO_NM, levels = eco_nm_lev
 period_summ_grass_plot <- ggplot(Period_summ_grass, aes(x = Index, y = Median, col = Period)) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2, lwd = 1.2, position = position_dodge(width = .5)) +
   geom_point(size = 2, position = position_dodge(width = .5)) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_wrap(~ ECO_NM) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
+  facet_wrap(~ ECO_NM, labeller = labeller(ECO_NM = ecor_label_grass)) +
   ylab('Median similarity (first, third quartiles)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -66,6 +73,12 @@ period_summ_grass_plot <- ggplot(Period_summ_grass, aes(x = Index, y = Median, c
 #transform the table to wide format (needed for creating period-specific fields)
 tab_prd_summ_grass <- as.data.frame(tidyr::pivot_wider(data = Period_summ_grass[setdiff(colnames(Period_summ_grass), 'Mean')], names_from = Period,
                                          values_from = c(Median, fst_qrt, trd_qrt), id_cols = c(ECO_NM, Index)))
+
+
+#rename ecoregions for table
+cbind(as.character(tab_prd_summ_grass$ECO_NM), unname(ecor_label_grass[as.character(tab_prd_summ_grass$ECO_NM)]))
+
+tab_prd_summ_grass$ECO_NM <- unname(ecor_label_grass[as.character(tab_prd_summ_grass$ECO_NM)])
 
 #rename quartiles' columns
 colnames(tab_prd_summ_grass)[c(1, 5, 6, 7, 8)] <- c('Ecoregion', 'Q1_Period1', 'Q1_Period2', 'Q3_Period1', 'Q3_Period2')
@@ -109,8 +122,9 @@ Dist_summ_grass$ECO_NM <- factor(Dist_summ_grass$ECO_NM, levels = eco_nm_lev_gra
 dist_summ_grass_plot <- ggplot(Dist_summ_grass, aes(x = Period, y = Median, col = Period)) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2, lwd = 1.2, position = position_dodge(width = .5)) +
   geom_point(size = 2, position = position_dodge(width = .5)) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_wrap(~ ECO_NM) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
+  facet_wrap(~ ECO_NM, labeller = labeller(ECO_NM = ecor_label_grass)) +
   ylab('Median geo. distance (first, third quartiles)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -143,9 +157,10 @@ period_dist_summ_grass_plot <- ggplot(Period_dist_summ_grass, aes(x = Geo_bins, 
   geom_line(lwd = 1.2) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2) +
   geom_point(size = 2) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   scale_x_discrete(breaks = function(x) x[seq(1, length(x), by = 2)]) + #plot every second label on the x-axis ticks
-  facet_grid(Index ~ ECO_NM, scales = 'free_x') +
+  facet_grid(Index ~ ECO_NM, scales = 'free_x', labeller = labeller(ECO_NM = ecor_label_grass)) +
   ylab('Median similarity (first, third quartiles)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubclean() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -184,8 +199,9 @@ Period_summ_for$ECO_NM <- factor(Period_summ_for$ECO_NM, levels = eco_nm_lev_for
 period_summ_for_plot <- ggplot(Period_summ_for, aes(x = Index, y = Median, col = Period)) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2, lwd = 1.2, position = position_dodge(width = .5)) +
   geom_point(size = 2, position = position_dodge(width = .5)) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_wrap(~ ECO_NM) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
+  facet_wrap(~ ECO_NM, labeller = labeller(ECO_NM = ecor_label_for)) +
   ylab('Median similarity (first, third quartiles)') + xlab(NULL) + ggtitle('Forest') +
   theme_pubr() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -198,6 +214,12 @@ period_summ_for_plot <- ggplot(Period_summ_for, aes(x = Index, y = Median, col =
 tab_prd_summ_for <- as.data.frame(tidyr::pivot_wider(data = Period_summ_for[setdiff(colnames(Period_summ_for), 'Mean')],
                                                      id_cols = c(ECO_NM, Index), names_from = Period,
                                                      values_from = c(Median, fst_qrt, trd_qrt)))
+
+#rename ecoregions for table
+cbind(as.character(tab_prd_summ_for$ECO_NM), unname(ecor_label_for[as.character(tab_prd_summ_for$ECO_NM)]))
+
+tab_prd_summ_for$ECO_NM <- unname(ecor_label_for[as.character(tab_prd_summ_for$ECO_NM)])
+
 #rename cols
 colnames(tab_prd_summ_for)[c(1, 5, 6, 7, 8)] <- c('Ecoregion', 'Q1_Period1', 'Q1_Period2', 'Q3_Period1', 'Q3_Period2')
 #trnsf to flextable obj
@@ -241,8 +263,9 @@ Dist_summ_for$ECO_NM <- factor(Dist_summ_for$ECO_NM, levels = eco_nm_lev_for)
 dist_summ_for_plot <- ggplot(Dist_summ_for, aes(x = Period, y = Median, col = Period)) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2, lwd = 1.2, position = position_dodge(width = .5)) +
   geom_point(size = 2, position = position_dodge(width = .5)) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
-  facet_wrap(~ ECO_NM) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
+  facet_wrap(~ ECO_NM, labeller = labeller(ECO_NM = ecor_label_for)) +
   ylab('Median geo. distance (first, third quartiles)') + xlab(NULL) + ggtitle('Forest') +
   theme_pubr() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -275,9 +298,10 @@ period_dist_summ_for_plot <- ggplot(Period_dist_summ_for, aes(x = Geo_bins, y = 
   geom_line(lwd = 1.2) +
   geom_errorbar(aes(ymin = fst_qrt, ymax = trd_qrt), width = .2) +
   geom_point(size = 2) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   scale_x_discrete(breaks = function(x) x[seq(1, length(x), by = 2)]) + #plot every second label on the x-axis ticks
-  facet_grid(Index ~ ECO_NM, scales = 'free_x') +
+  facet_grid(Index ~ ECO_NM, scales = 'free_x', labeller = labeller(ECO_NM = ecor_label_for)) +
   ylab('Median similarity (first, third quartiles)') + xlab(NULL) + ggtitle('Forest') +
   theme_pubclean() +
   theme(title = element_text(size = 18), strip.text = element_text(size = 16),
@@ -298,9 +322,10 @@ round(layer_scales(period_dist_summ_grass_plot)$y$range$range, digits = 2) #0 - 
 period_dist_summ_for_plot_zoom <- ggplot(Period_dist_summ_for, aes(x = Geo_bins, y = Median, col = Period, group = Period)) +
   geom_line(lwd = 1.2) +
   geom_point(size = 2) +
-  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple')) +
+  scale_color_manual(values = c('Period1' = 'grey', 'Period2' = 'purple'),
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   scale_x_discrete(breaks = function(x) x[seq(1, length(x), by = 2)]) + #plot every second label on the x-axis ticks
-  facet_grid(Index ~ ECO_NM, scales = 'free_x') +
+  facet_grid(Index ~ ECO_NM, scales = 'free_x', labeller = labeller(ECO_NM = ecor_label_for)) +
   ylab('Median similarity') + xlab(NULL) + ggtitle('Forest') +
   ylim(c(0, 0.31)) +
   theme_pubclean() +
