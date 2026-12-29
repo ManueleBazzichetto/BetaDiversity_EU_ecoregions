@@ -29,6 +29,17 @@ identical(expl_dev_for_def$ECO_NM, expl_dev_for_fkn$ECO_NM) #T
 setdiff(x = lon_lat_alt_for$ECO_NM, y = unique(expl_dev_for_def$ECO_NM)) #chr(0)
 setdiff(x = unique(expl_dev_for_def$ECO_NM), y = lon_lat_alt_for$ECO_NM) #chr(0)
 
+#get vector of names of ecoregions shared between grassland and forest
+ecor_union_nm <- intersect(ecor_grass_nm, ecor_for_nm)
+#ecoregions unique to grass
+ecor_unq_grass_nm <- setdiff(ecor_grass_nm, ecor_for_nm)
+#ecoregions unique to for
+ecor_unq_for_nm <- setdiff(ecor_for_nm, ecor_grass_nm)
+
+#levels for ECO_NM
+ecor_lev_grass <- c(sort(ecor_union_nm), sort(ecor_unq_grass_nm))
+ecor_lev_for <- c(sort(ecor_union_nm), sort(ecor_unq_for_nm))
+
 #create label for manuscript
 ecor_grass_label <- setNames(sapply(strsplit(x = ecor_grass_nm, split = '_'), function(i) i[1]), nm = ecor_grass_nm)
 
@@ -99,7 +110,7 @@ which(with(expl_dev_gr_fkn, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAtl
 #drop results for EuAtl_mf
 Diff_expl_dev_gr <- Diff_expl_dev_gr[Diff_expl_dev_gr$ECO_NM != 'EuAtl_mf', ]
 
-Diff_expl_dev_gr$ECO_NM <- factor(Diff_expl_dev_gr$ECO_NM, levels = rev(Diff_expl_dev_gr$ECO_NM))
+Diff_expl_dev_gr$ECO_NM <- factor(Diff_expl_dev_gr$ECO_NM, levels = rev(ecor_lev_grass[ecor_lev_grass != 'EuAtl_mf']))
 
 # -- plot differences in 'raw' and scaled explained deviance
 
@@ -267,7 +278,7 @@ spl_cl_hmi_grass_plot <- ggplot(isplfkn_clhmi_grass_dtf, aes(x = Values_x, y = S
             aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
   scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
-                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
              labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
                                                 'Prcp' = 'Precipitation (mm)',
@@ -297,7 +308,7 @@ spl_rem_grass_plot <- ggplot(isplfkn_rem_grass_dtf, aes(x = Values_x, y = Scaled
             aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
   scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
-                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
              labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
                                                 'Releve_area_m2' = 'Plot size (m^2)',
@@ -376,7 +387,7 @@ which(with(expl_dev_for_fkn, tapply(Full, INDEX = list(ECO_NM), max)) < 5) #EuAt
 #drop results for EuAtl_mf
 Diff_expl_dev_for <- Diff_expl_dev_for[Diff_expl_dev_for$ECO_NM != 'EuAtl_mf', ]
 
-Diff_expl_dev_for$ECO_NM <- factor(Diff_expl_dev_for$ECO_NM, levels = rev(Diff_expl_dev_for$ECO_NM))
+Diff_expl_dev_for$ECO_NM <- factor(Diff_expl_dev_for$ECO_NM, levels = rev(ecor_lev_for[ecor_lev_for != 'EuAtl_mf']))
 
 # -- plot differences in 'raw' and scaled explained deviance
 
@@ -532,7 +543,7 @@ spl_cl_hmi_for_plot <- ggplot(isplfkn_clhmi_for_dtf, aes(x = Values_x, y = Scale
             aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
   scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
-                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
              labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
                                                 'Prcp' = 'Precipitation (mm)',
@@ -561,7 +572,7 @@ spl_rem_for_plot <- ggplot(isplfkn_rem_for_dtf, aes(x = Values_x, y = Scaled_y_v
             aes(xmin = Min, xmax = Max, ymin = -Inf, ymax = Inf), inherit.aes = F, fill = 'lightsalmon', alpha = 0.15) +
   geom_line(lwd = 1.5) +
   scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple'),
-                     labels = c('Period1' = '1990-1999', 'Period2' = '2000-2022')) +
+                     labels = c('Period1' = '1980-1999', 'Period2' = '2000-2022')) +
   facet_grid(ECO_NM ~ Variable_x, scales = 'free', 
              labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
                                                 'Releve_area_m2' = 'Plot size (m^2)',
