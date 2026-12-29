@@ -69,6 +69,11 @@ expl_dev_gr_fkn$Scaled_expdev_hmi <- with(expl_dev_gr_fkn, (Expl_dev_hmi/Full)*1
 #-- check correlation between explained deviance under different knots settings
 identical(expl_dev_gr_def$Period, expl_dev_gr_fkn$Period) #T
 
+#check range of values
+range(expl_dev_gr_def$Full); range(expl_dev_gr_fkn$Full)
+range(expl_dev_gr_def$Expl_dev_clm); range(expl_dev_gr_fkn$Expl_dev_clm)
+range(expl_dev_gr_def$Expl_dev_hmi); range(expl_dev_gr_fkn$Expl_dev_hmi)
+
 cor(expl_dev_gr_def$Full, expl_dev_gr_fkn$Full) #0.99
 cor(expl_dev_gr_def$Expl_dev_clm, expl_dev_gr_fkn$Expl_dev_clm) #0.99
 cor(expl_dev_gr_def$Expl_dev_hmi, expl_dev_gr_fkn$Expl_dev_hmi) #0.99
@@ -113,7 +118,7 @@ scl_expdev_cl_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_scdev_clm, y = EC
   geom_segment(aes(x = 0, xend = Diff_scdev_clm, yend = ECO_NM)) +
   geom_point(col = "#009E73", size = 4) +
   scale_y_discrete(labels = ecor_grass_label) +
-  ylab(NULL) + xlab('Temporal difference in scaled explained deviance') +
+  ylab(NULL) + xlab('Temporal difference in scaled exp. dev.') +
   ggtitle('Climate') +
   theme_pubr() +
   theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
@@ -133,7 +138,7 @@ scl_expdev_hmi_gr_plot <- ggplot(Diff_expl_dev_gr, aes(x = Diff_scdev_hmi, y = E
   geom_segment(aes(x = 0, xend = Diff_scdev_hmi, yend = ECO_NM)) +
   geom_point(col = "#009E73", size = 4) +
   scale_y_discrete(labels = ecor_grass_label) +
-  ylab(NULL) + xlab('Temporal difference in scaled explained deviance') +
+  ylab(NULL) + xlab('Temporal difference in scaled exp. dev.') +
   ggtitle('Human pressures') +
   theme_pubr() +
   theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
@@ -194,6 +199,11 @@ row.names(isplines_fkn_grass_dtf) <- as.character(seq_len(nrow(isplines_fkn_gras
 isplines_grass_comp <- rbind(data.frame(isplines_def_grass_dtf, Setting = 'Default'),
                              data.frame(isplines_fkn_grass_dtf, Setting = 'Fixed_knots'))
 
+#check NAs or NaN
+anyNA(isplines_grass_comp) #F
+any(is.nan(isplines_grass_comp$Values_y)) #F
+any(is.nan(isplines_grass_comp$Scaled_y_values)) #F
+any(is.infinite(isplines_grass_comp$Scaled_y_values)) #F
 
 ggplot(isplines_grass_comp, aes(x = Values_x, y = Values_y, col = Period)) +
   geom_line(aes(linetype = Setting)) +
@@ -262,7 +272,7 @@ spl_cl_hmi_grass_plot <- ggplot(isplfkn_clhmi_grass_dtf, aes(x = Values_x, y = S
              labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
                                                 'Prcp' = 'Precipitation (mm)',
                                                 'Hmi_value' = 'Human pressures'),
-                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl_mf'])) +
+                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl'])) +
   ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
   theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
@@ -292,7 +302,7 @@ spl_rem_grass_plot <- ggplot(isplfkn_rem_grass_dtf, aes(x = Values_x, y = Scaled
              labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
                                                 'Releve_area_m2' = 'Plot size (m^2)',
                                                 'Roughness' = 'Surface ruggedness'),
-                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl_mf'])) +
+                                 ECO_NM = ecor_grass_label[ecor_grass_label != 'EuAtl'])) +
   ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Grassland') +
   theme_pubr() +
   theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
@@ -334,6 +344,11 @@ expl_dev_for_fkn$Scaled_expdev_hmi <- with(expl_dev_for_fkn, (Expl_dev_hmi/Full)
 
 #-- check correlation between explained deviance under different knots settings
 identical(expl_dev_for_def$Period, expl_dev_for_fkn$Period) #T
+
+#check range of values
+range(expl_dev_for_def$Full); range(expl_dev_for_fkn$Full)
+range(expl_dev_for_def$Expl_dev_clm); range(expl_dev_for_fkn$Expl_dev_clm)
+range(expl_dev_for_def$Expl_dev_hmi); range(expl_dev_for_fkn$Expl_dev_hmi)
 
 cor(expl_dev_for_def$Full, expl_dev_for_fkn$Full) #0.99
 cor(expl_dev_for_def$Expl_dev_clm, expl_dev_for_fkn$Expl_dev_clm) #0.99
@@ -380,7 +395,7 @@ scl_expdev_cl_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_scdev_clm, y = 
   geom_segment(aes(x = 0, xend = Diff_scdev_clm, yend = ECO_NM)) +
   geom_point(col = "#A6761D", size = 4) +
   scale_y_discrete(labels = ecor_for_label) +
-  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ylab(NULL) + xlab('Temporal difference in scaled exp. dev.') +
   ggtitle('Climate') +
   theme_pubr() +
   theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
@@ -400,7 +415,7 @@ scl_expdev_hmi_for_plot <- ggplot(Diff_expl_dev_for, aes(x = Diff_scdev_hmi, y =
   geom_segment(aes(x = 0, xend = Diff_scdev_hmi, yend = ECO_NM)) +
   geom_point(col = "#A6761D", size = 4) +
   scale_y_discrete(labels = ecor_for_label) +
-  ylab(NULL) + xlab('Temporal difference in explained deviance') +
+  ylab(NULL) + xlab('Temporal difference in scaled exp. dev.') +
   ggtitle('Human pressures') +
   theme_pubr() +
   theme(title = element_text(size = 18), axis.title.x = element_text(size = 16), axis.text.y.left = element_text(size = 16))
@@ -459,6 +474,12 @@ row.names(isplines_fkn_for_dtf) <- as.character(seq_len(nrow(isplines_fkn_for_dt
 isplines_for_comp <- rbind(data.frame(isplines_def_for_dtf, Setting = 'Default'),
                            data.frame(isplines_fkn_for_dtf, Setting = 'Fixed_knots'))
 
+#check NAs or NaN
+anyNA(isplines_for_comp) #F
+any(is.nan(isplines_for_comp$Values_y)) #F
+any(is.nan(isplines_for_comp$Scaled_y_values)) #F
+any(is.infinite(isplines_for_comp$Scaled_y_values)) #F
+
 ggplot(isplines_for_comp, aes(x = Values_x, y = Values_y, col = Period)) +
   geom_line(aes(linetype = Setting)) +
   scale_color_manual(values = c('Period1' = 'gray', 'Period2' = 'purple')) +
@@ -516,7 +537,7 @@ spl_cl_hmi_for_plot <- ggplot(isplfkn_clhmi_for_dtf, aes(x = Values_x, y = Scale
              labeller = labeller(Variable_x = c('Tavg' = 'Temperature (C°)',
                                                 'Prcp' = 'Precipitation (mm)',
                                                 'Hmi_value' = 'Human pressures'),
-                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl_mf'])) +
+                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl'])) +
   ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
   theme_pubr() +
   theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
@@ -545,7 +566,7 @@ spl_rem_for_plot <- ggplot(isplfkn_rem_for_dtf, aes(x = Values_x, y = Scaled_y_v
              labeller = labeller(Variable_x = c('Geographic' = 'Geo. distance (m)',
                                                 'Releve_area_m2' = 'Plot size (m^2)',
                                                 'Roughness' = 'Surface ruggedness'),
-                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl_mf'])) +
+                                 ECO_NM = ecor_for_label[ecor_for_label != 'EuAtl'])) +
   ylab('Partial ecological distance (scaled)') + xlab(NULL) + ggtitle('Forest') +
   theme_pubr() +
   theme(legend.text = element_text(size = 16), legend.title = element_text(size = 18),
