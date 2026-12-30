@@ -611,7 +611,7 @@ comb_raw_for <- ggarrange(raw_expdev_cl_for_plot +
                             xlim(raw_xlim_hmi) + xlab(NULL), nrow = 1)
 
 comb_raw_for <- annotate_figure(comb_raw_for, top = text_grob('Forest', size = 24),
-                                bottom = text_grob('Temporal difference in explained deviance', size = 22))
+                                bottom = text_grob('Change in explained deviance between periods', size = 22))
 
 comb_raw_gr_for <- ggarrange(comb_raw_gr, comb_raw_for, ncol = 1)
 
@@ -639,7 +639,7 @@ comb_sc_for <- ggarrange(scl_expdev_cl_for_plot +
                            xlim(sc_xlim_hmi) + xlab(NULL), nrow = 1)
 
 comb_sc_for <- annotate_figure(comb_sc_for, top = text_grob('Forest', size = 24),
-                               bottom = text_grob('Temporal difference in explained deviance (scaled)', size = 22))
+                               bottom = text_grob('Change in (scaled) explained deviance between periods', size = 22))
 
 comb_sc_gr_for <- ggarrange(comb_sc_gr, comb_sc_for, ncol = 1)
 
