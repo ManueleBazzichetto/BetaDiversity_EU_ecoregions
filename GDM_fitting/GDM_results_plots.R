@@ -606,11 +606,12 @@ comb_raw_gr <- ggarrange(raw_expdev_cl_gr_plot +
 comb_raw_gr <- annotate_figure(comb_raw_gr, top = text_grob('Grassland', size = 24))
 
 comb_raw_for <- ggarrange(raw_expdev_cl_for_plot +
-                            xlim(raw_xlim_cl),
+                            xlim(raw_xlim_cl) + xlab(NULL),
                           raw_expdev_hmi_for_plot +
-                            xlim(raw_xlim_hmi), nrow = 1)
+                            xlim(raw_xlim_hmi) + xlab(NULL), nrow = 1)
 
-comb_raw_for <- annotate_figure(comb_raw_for, top = text_grob('Forest', size = 24))
+comb_raw_for <- annotate_figure(comb_raw_for, top = text_grob('Forest', size = 24),
+                                bottom = text_grob('Temporal difference in explained deviance', size = 22))
 
 comb_raw_gr_for <- ggarrange(comb_raw_gr, comb_raw_for, ncol = 1)
 
@@ -633,11 +634,12 @@ comb_sc_gr <- ggarrange(scl_expdev_cl_gr_plot +
 comb_sc_gr <- annotate_figure(comb_sc_gr, top = text_grob('Grassland', size = 24))
 
 comb_sc_for <- ggarrange(scl_expdev_cl_for_plot +
-                           xlim(sc_xlim_cl),
+                           xlim(sc_xlim_cl) + xlab(NULL),
                          scl_expdev_hmi_for_plot +
-                           xlim(sc_xlim_hmi))
+                           xlim(sc_xlim_hmi) + xlab(NULL), nrow = 1)
 
-comb_sc_for <- annotate_figure(comb_sc_for, top = text_grob('Forest', size = 24))
+comb_sc_for <- annotate_figure(comb_sc_for, top = text_grob('Forest', size = 24),
+                               bottom = text_grob('Temporal difference in explained deviance (scaled)', size = 22))
 
 comb_sc_gr_for <- ggarrange(comb_sc_gr, comb_sc_for, ncol = 1)
 
