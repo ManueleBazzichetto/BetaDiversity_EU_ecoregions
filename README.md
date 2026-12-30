@@ -1,4 +1,4 @@
-This repository contains the R code required to reproduce the results presented in the manuscript: *Weak evidence of biotic homogenisation in European grasslands and forests over the past four decades*.
+This repository contains the R code required to reproduce the results presented in the manuscript: *Weak evidence of taxonomic homogenisation in European grasslands and forests over the past four decades*.
 
 
 
