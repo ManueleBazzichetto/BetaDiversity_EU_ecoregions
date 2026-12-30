@@ -563,10 +563,11 @@ for_res_plot <- ggplot(for_res_dtf, aes(x = Est, y = ECO_NM)) +
   annotate(geom = 'text', x = -0.5, y = .7, label = 'diff.', size = 8) +
   facet_wrap(~ Dist, labeller = labeller(Dist = c('1km' = 'Short distance', 'Median' = 'Median distance'))) +
   xlim(c(-0.79, 0.69)) +
-  ylab(NULL) + xlab(NULL) + ggtitle('Forest') +
+  ylab(NULL) + xlab('Change in mean similarity between periods') + ggtitle('Forest') +
   theme_pubr() +
   theme(strip.text = element_text(size = 22), axis.text.y.left = element_text(size = 22),
-        axis.text.x.bottom = element_text(size = 18), title = element_text(size = 24))
+        axis.text.x.bottom = element_text(size = 18), title = element_text(size = 24),
+        axis.title.x = element_text(size = 22))
 
 
 #combine plots
