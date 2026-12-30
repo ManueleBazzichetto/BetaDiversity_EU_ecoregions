@@ -490,27 +490,90 @@ grass_for_qnts_est_dtf$ECO_NM <- factor(grass_for_qnts_est_dtf$ECO_NM,
 
 grass_for_qnts_est_unq_plot <- ggplot(grass_for_qnts_est_dtf[grass_for_qnts_est_dtf$Dist != 'Max.', ],
                                       aes(x = Est, y = ECO_NM, color = Habitat, group = Habitat)) +
-  geom_vline(xintercept = 0, col = 'grey', linewidth = 1) +
-  geom_errorbar(aes(xmin = Q_2.5, xmax = Q_97.5), width = 0, linewidth = 2, color = 'black',
-                position = position_dodge(width = 0.3)) +
-  geom_point(size = 4, position = position_dodge(width = 0.3)) +
-  scale_color_manual(values = c('Grassland' = "#009E73", 'Forest' = "#A6761D")) +
+  geom_vline(xintercept = 0, col = 'grey', linewidth = 1, linetype = 'dashed') +
+  geom_errorbar(aes(xmin = Q_2.5, xmax = Q_97.5), width = 0, linewidth = 2, color = 'black') +
+  geom_point(size = 4) +
+  scale_color_manual(values = c('Grassland' = "#009E73", 'Forest' = "#A6761D"), guide = 'none') +
   geom_segment(x = 0, xend = 0.4, y = .6, yend = .6, col = 'black', linewidth = 1.3,
                arrow = arrow(length = unit(0.5, 'cm'))) +
   annotate(geom = 'text', x = 0.6, y = .7, label = 'homog.', size = 10) +
   geom_segment(x = 0, xend = -0.4, y = .6, yend = .6, col = 'black', linewidth = 1.3, 
                arrow = arrow(length = unit(0.5, 'cm'))) +
   annotate(geom = 'text', x = -0.5, y = .7, label = 'diff.', size = 10) +
-  facet_wrap(~ Dist, labeller = as_labeller(c('1km' = 'Short distance', 'Median' = 'Median distance'))) +
+  facet_grid(Habitat ~ Dist, labeller = labeller(Dist = c('1km' = 'Short distance', 'Median' = 'Median distance'))) +
   ylab(NULL) + xlab('Change in mean similarity between periods') +
   theme_pubr() +
   theme(strip.text = element_text(size = 22), axis.text.y.left = element_text(size = 22),
-        axis.title.x.bottom = element_text(size = 22), axis.text.x.bottom = element_text(size = 18), 
-        legend.title = element_blank(), legend.text = element_text(size = 22))
+        axis.title.x.bottom = element_text(size = 22), axis.text.x.bottom = element_text(size = 18))
 
 
-ggsave(filename = 'Results_figs/DDmod_qnts_est_grass_for_unq.jpeg', plot = grass_for_qnts_est_unq_plot, device = 'jpeg',
-       width = 45, height = 24, units = 'cm', dpi = 300)
+#ggsave(filename = 'Results_figs/DDmod_qnts_est_grass_for_unq.jpeg', plot = grass_for_qnts_est_unq_plot, device = 'jpeg',
+#       width = 45, height = 24, units = 'cm', dpi = 300)
+
+
+# -- create habitat-specific plots and combine them with ggarrange
+
+# -- grassland
+
+grass_res_dtf <- grass_combo_qnts_est
+
+#drop res for Max distance
+grass_res_dtf <- grass_res_dtf[grass_res_dtf$Dist != 'Max.', ]
+#drop unused level
+#levels(grass_res_dtf$Dist)
+grass_res_dtf$Dist <- droplevels(grass_res_dtf$Dist)
+#modify ECO_NM
+#cbind(grass_res_dtf$ECO_NM, unname(ecor_label_grass[grass_res_dtf$ECO_NM]))
+grass_res_dtf$ECO_NM <- unname(ecor_label_grass[grass_res_dtf$ECO_NM])
+#re-order ecoregions
+grass_res_dtf$ECO_NM <- factor(grass_res_dtf$ECO_NM, levels = rev(unname(ecor_label_grass)))
+
+gras_res_plot <- ggplot(grass_res_dtf, aes(x = Est, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'grey', linewidth = 1, linetype = 'dashed') +
+  geom_errorbar(aes(xmin = Q_2.5, xmax = Q_97.5), width = 0, linewidth = 2, color = 'black') +
+  geom_point(size = 4, pch = 18, col = "#009E73") +
+  facet_wrap(~ Dist, labeller = labeller(Dist = c('1km' = 'Short distance', 'Median' = 'Median distance'))) +
+  ylab(NULL) + xlab(NULL) + ggtitle('Grassland') +
+  theme_pubr() +
+  theme(strip.text = element_text(size = 22), axis.text.y.left = element_text(size = 22),
+        axis.text.x.bottom = element_text(size = 18), title = element_text(size = 24))
+
+# -- forest
+
+#use same range used for Grassland
+round(layer_scales(gras_res_plot)$x$range$range, digits = 2) #-0.79 - 0.69
+
+for_res_dtf <- for_combo_qnts_est
+
+#drop Max.
+for_res_dtf <- for_res_dtf[for_res_dtf$Dist != 'Max.', ]
+for_res_dtf$Dist <- droplevels(for_res_dtf$Dist)
+for_res_dtf$ECO_NM <- unname(ecor_label_for[for_res_dtf$ECO_NM])
+for_res_dtf$ECO_NM <- factor(for_res_dtf$ECO_NM, levels = rev(unname(ecor_label_for)))
+
+for_res_plot <- ggplot(for_res_dtf, aes(x = Est, y = ECO_NM)) +
+  geom_vline(xintercept = 0, col = 'grey', linewidth = 1, linetype = 'dashed') +
+  geom_errorbar(aes(xmin = Q_2.5, xmax = Q_97.5), width = 0, linewidth = 2, color = 'black') +
+  geom_point(size = 4, pch = 18, col = "#A6761D") +
+  geom_segment(x = 0, xend = 0.35, y = .6, yend = .6, col = 'black', linewidth = 1.3,
+               arrow = arrow(length = unit(0.5, 'cm'))) +
+  annotate(geom = 'text', x = 0.55, y = .7, label = 'homog.', size = 8) +
+  geom_segment(x = 0, xend = -0.35, y = .6, yend = .6, col = 'black', linewidth = 1.3, 
+               arrow = arrow(length = unit(0.5, 'cm'))) +
+  annotate(geom = 'text', x = -0.5, y = .7, label = 'diff.', size = 8) +
+  facet_wrap(~ Dist, labeller = labeller(Dist = c('1km' = 'Short distance', 'Median' = 'Median distance'))) +
+  xlim(c(-0.79, 0.69)) +
+  ylab(NULL) + xlab(NULL) + ggtitle('Forest') +
+  theme_pubr() +
+  theme(strip.text = element_text(size = 22), axis.text.y.left = element_text(size = 22),
+        axis.text.x.bottom = element_text(size = 18), title = element_text(size = 24))
+
+
+#combine plots
+gras_for_res_plot <- ggarrange(gras_res_plot, for_res_plot, nrow = 2)
+
+ggsave(plot = gras_for_res_plot, filename = 'Results_figs/DDmod_comb_res.jpeg', device = 'jpeg',
+       width = 26, height = 32, units = 'cm', dpi = 300)
 
 
 #-- save results as table
