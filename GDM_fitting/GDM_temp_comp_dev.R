@@ -482,5 +482,71 @@ res_mod_table <- set_table_properties(x = res_mod_table, layout = 'autofit', wid
 save_as_docx(res_mod_table, path = 'Results_tabs/Mod_res.docx')
 
 
+# ----------------- generate summary of models
 
+# summaries also provides information on parameters measuring difference in mean expl dev between contrasts (on the link scale)
+
+#note that tests in Analysis of Deviance tables are essentially equivalent to squared z-test shown in model summaries
+#Type II Wald's test are build for testing GLH.
+
+#car::Anova(tcomp_dev_mod2)
+#fixef(tcomp_dev_mod2)
+
+#(fixef(tcomp_dev_mod2)[[1]][2])^2/vcov(tcomp_dev_mod2)[[1]][2, 2] #0.172416
+#1 - pchisq(0.172416, df = 1) #p-value
+#to_del <- summary(tcomp_dev_mod2)
+#to_del$coefficients$cond[2, 3]^2 #0.172416
+#rm(to_del)
+
+#final models
+#tot dev: tcomp_dev_mod2
+#--climate
+#exp dev: tcomp_dev_climate_mod2
+#sc dev: tcomp_dev_climate_mod4
+#--hmi
+#exp dev: tcomp_dev_hmi_mod4
+#sc dev: tcomp_dev_hmi_mod8
+
+res_mod_summary <- list('Total' = tcomp_dev_mod2, 'Exp. dev. Climate' = tcomp_dev_climate_mod2,
+                        'Sc. dev. Climate' = tcomp_dev_climate_mod4, 'Exp. dev. H.pres.' = tcomp_dev_hmi_mod4,
+                        'Sc. dev. H.pres.' = tcomp_dev_hmi_mod8)
+
+#check mod table structure is the same for a glmmTMB obj that doesn't include random effects
+#summary(tcomp_dev_hmi_mod4)$coefficients$cond
+
+res_mod_summary <- do.call(rbind, lapply(names(res_mod_summary), function(mod_nm) {
+  
+  #extract model
+  mod <- res_mod_summary[[mod_nm]]
+  #extract coefficients table
+  mod_tab <- as.data.frame(summary(mod)$coefficients$cond)
+  #add terms names as a column
+  mod_tab$Predictor <- row.names(mod_tab)
+  #add Response
+  mod_tab$Response <- mod_nm
+  #re-order column
+  mod_tab <- mod_tab[c('Response', 'Predictor', setdiff(colnames(mod_tab), c('Response', 'Predictor')))]
+  #return result
+  return(mod_tab)
+  
+  }))
+
+row.names(res_mod_summary) <- as.character(seq_len(nrow(res_mod_summary)))
+
+#save table
+
+#transform into flextable
+res_mod_summary <- flextable(res_mod_summary)
+#round to third digit numeric columns
+res_mod_summary <- colformat_double(res_mod_summary, digits = 3)
+#bold header
+res_mod_summary <- bold(res_mod_summary, bold = TRUE, part = 'header')
+#cell merging
+res_mod_summary <- merge_v(res_mod_summary, j = ~ Response)
+#bottom border
+res_mod_summary <- border_inner_h(res_mod_summary, border = fp_border(color="gray", width = 1), part = 'body')
+#autofit
+res_mod_summary <- set_table_properties(x = res_mod_summary, layout = 'autofit', width = 1)
+#save output
+save_as_docx(res_mod_summary, path = 'Results_tabs/Mod_summary.docx')
 
